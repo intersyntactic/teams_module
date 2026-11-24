@@ -170,7 +170,7 @@ packages:
     source: hosted
     version: "0.3.2"
   is_content_id:
-    dependency: transitive
+    dependency: "direct dev"
     description:
       name: is_content_id
       sha256: "40381247bf99e093eab9951d070ab2b416e526a9639ec85f80179ee26ef35e12"
@@ -185,38 +185,30 @@ packages:
       url: "https://pub.dev"
     source: hosted
     version: "0.8.3"
-  is_docking_station:
+  is_docking_station_api:
     dependency: "direct main"
     description:
-      name: is_docking_station
-      sha256: "1e32b33f182da0c627ffda2a62709b0400a36fa686b0bfa0499b18189824dc11"
+      name: is_docking_station_api
+      sha256: cf10508402a18f108db6dffe132852d2d5e3eb6fe0562aef6cddd7d039bc8c79
       url: "https://pub.dev"
     source: hosted
-    version: "0.3.0"
+    version: "0.4.0"
   is_effects:
     dependency: "direct main"
     description:
       name: is_effects
-      sha256: a9bedb77f620bc711fa81a817c7fbfce0028c567a87cfbc63a2a023d9acd74bd
+      sha256: "0b322e4efe7313479b09121b44c8d49dbf3f0794a9a46da41efcd8cefa937ab7"
       url: "https://pub.dev"
     source: hosted
-    version: "0.12.0"
-  is_logbook:
+    version: "0.14.3"
+  is_logbook_format:
     dependency: transitive
     description:
-      name: is_logbook
-      sha256: b1b848bb127e2453508dced234c298a95013a3fee56911cb98ddd750715b9e31
+      name: is_logbook_format
+      sha256: "5ec58c64f526653f1447d3cde7266d2d0b5d083fccaf0362f0de8effab611747"
       url: "https://pub.dev"
     source: hosted
-    version: "0.2.1"
-  is_logbook_client:
-    dependency: "direct dev"
-    description:
-      name: is_logbook_client
-      sha256: "885f9e932fc058e8aa05cf75b3be3e48ca0618c1d9023586aec3e0c41ad31ce3"
-      url: "https://pub.dev"
-    source: hosted
-    version: "0.2.0"
+    version: "0.1.0"
   is_path_confinement:
     dependency: transitive
     description:
@@ -233,6 +225,22 @@ packages:
       url: "https://pub.dev"
     source: hosted
     version: "0.6.0"
+  is_sign_in_vocabulary:
+    dependency: transitive
+    description:
+      name: is_sign_in_vocabulary
+      sha256: dfffa15f57f7fb076e89aca0d27e33def3b2786efa730ee0c6cbca5473aefb15
+      url: "https://pub.dev"
+    source: hosted
+    version: "0.1.0"
+  is_web_address_vocabulary:
+    dependency: transitive
+    description:
+      name: is_web_address_vocabulary
+      sha256: "232241a06a2871213e110f52f01c8c68b6c98fdcdf00fcfb491c8e24d10d8dac"
+      url: "https://pub.dev"
+    source: hosted
+    version: "0.1.1"
   json_schema:
     dependency: "direct dev"
     description:

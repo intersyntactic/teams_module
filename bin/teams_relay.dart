@@ -12,9 +12,9 @@
 ///   HOST=127.0.0.1                   optional; the address to bind. The
 ///                                    default is loopback, for a proxy on
 ///                                    the same machine.
-///   JOURNAL_SOCKET=/run/...sock      the record's writer's Unix socket:
+///   LOGBOOK_SOCKET=/run/...sock      the logbook's writer's Unix socket:
 ///                                    every accepted request's body is
-///                                    recorded through it as an `event`
+///                                    recorded through it as a `teams-event`
 ///                                    entry, byte for byte, before Teams
 ///                                    gets a response. Required.
 ///   TEAMS_SETTINGS_DIALOG=card.json  optional; an Adaptive Card the call
@@ -22,7 +22,7 @@
 ///                                    once at boot, so Teams' wait for it
 ///                                    asks no agent. Unreadable aborts
 ///
-/// The relay keeps no record of its own: the record has one writer, which
+/// The relay keeps nothing of its own: the logbook has one writer, which
 /// knows the relay by its user, and the relay sends it what arrives.
 ///
 /// The bot's messaging endpoint is `https://<host>/api/messages`.
@@ -34,10 +34,6 @@ import 'dart:io';
 
 import 'package:checked_json/checked_json.dart';
 import 'package:is_teams_module/is_teams_module.dart';
-
-/// The source the relay's events are recorded under: the same as before,
-/// so old and new events read alike.
-const _source = 'teams';
 
 Future<void> main() async {
   final env = Platform.environment;
@@ -99,10 +95,10 @@ Future<void> main() async {
     }
   }
 
-  final record = env['JOURNAL_SOCKET'] ?? '';
-  if (record.isEmpty) {
+  final logbookSocket = env['LOGBOOK_SOCKET'] ?? '';
+  if (logbookSocket.isEmpty) {
     // A relay that can't record what arrives must not respond 200 to it.
-    stderr.writeln('abort: JOURNAL_SOCKET not set');
+    stderr.writeln('abort: LOGBOOK_SOCKET not set');
     exit(78);
   }
   // Not checked for at boot: the writer may start after the relay, and
@@ -132,7 +128,12 @@ Future<void> main() async {
       },
     ),
     keys: keys,
-    record: (body) => recordEvent(record, source: _source, bytes: body),
+    record: (body, within) => recordEvent(
+      logbookSocket,
+      source: teamsEventSource,
+      bytes: body,
+      timeout: within,
+    ),
   );
   final server = await HttpServer.bind(address, port);
   stdout.writeln('teams relay listening on ${address.address}:${server.port}');

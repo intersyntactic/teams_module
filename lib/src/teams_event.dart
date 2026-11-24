@@ -3,7 +3,7 @@ import 'package:is_shapes/is_shapes.dart';
 
 import 'teams_ids.dart';
 
-/// Teams' record of one activity, checked by the gate. Each case is named
+/// Teams' account of one activity, checked by the gate. Each case is named
 /// for Teams' own activity, since it is Teams' account of what happened, not
 /// a reading of it: Teams says nothing, a user does, and saying is what the
 /// translator reads from it.
@@ -258,6 +258,18 @@ final class TeamsCardAction extends TeamsEvent {
   /// The action's verb, when it is one our cards send.
   CardActionVerb? get verb =>
       CardActionVerb.parse(value?.objectOrNull('action')?.stringOrNull('verb'));
+
+  /// The trajectory a reply's Close names in its data, when it names one.
+  /// The Teams client sends the data back and could send anything, so this
+  /// is only a claim: the docking station closes it only while it is the
+  /// trajectory open where the press came from.
+  TrajectoryId? get trajectory => switch (value
+      ?.objectOrNull('action')
+      ?.objectOrNull('data')
+      ?.stringOrNull('trajectory')) {
+    final hex? => TrajectoryId.parse(hex),
+    null => null,
+  };
 }
 
 /// The verbs our cards send, read once from the string Teams carries.
@@ -322,15 +334,6 @@ final class TeamsMessageActionSubmit extends TeamsEvent {
 /// The manifest id of the message action that opens a conversation's call
 /// settings: the model, effort and so on its agent runs with.
 const callSettingsCommandId = 'callSettings';
-
-/// The manifest id of the message action that closes the trajectory open in
-/// a conversation, from any message's "..." menu: for a conversation whose
-/// trajectory has no card to press Close on.
-const closeTrajectoryCommandId = 'closeTrajectory';
-
-/// The name of that action's one parameter, a toggle that must be on: so a
-/// slip of the menu closes nothing.
-const closeTrajectoryConfirmParameter = 'confirm';
 
 /// Any other `invoke` the gate was told to take.
 final class TeamsInvoke extends TeamsEvent {

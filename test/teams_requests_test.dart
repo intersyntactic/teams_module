@@ -28,6 +28,94 @@ void main() {
     expect(jsonDecode(r.body!), {'type': 'message', 'text': 'hi'});
   });
 
+  group('the conversation origin', () {
+    test('is the service URL\'s https site, without its region', () {
+      expect(
+        teamsConversationOrigin(serviceUrl),
+        Origin.parse('https://smba.trafficmanager.net'),
+      );
+    });
+
+    test('is null for a service URL that is not https', () {
+      expect(teamsConversationOrigin(Uri.parse('http://x.example/')), isNull);
+    });
+
+    test('joined with the path prefix as the reply endpoint, covers every '
+        'request built for the conversation, and is null off https', () {
+      final endpoint = teamsReplyEndpoint(serviceUrl, conversation)!;
+      for (final r in [
+        teamsPostRequest(post(), bot),
+        teamsPostRequest(post(replyToId: '1730881000000'), bot),
+        teamsPostToEndpoint(
+          replyEndpoint: endpoint,
+          activity: const {'type': 'message'},
+          signIn: bot,
+        ),
+      ]) {
+        expect(endpoint.covers(r.origin, r.path), isTrue, reason: '${r.path}');
+      }
+      expect(
+        teamsReplyEndpoint(Uri.parse('http://x.example/'), conversation),
+        isNull,
+      );
+    });
+
+    test('with the path prefix, is where every request goes', () {
+      final origin = teamsConversationOrigin(serviceUrl)!;
+      final prefix = teamsConversationPathPrefix(serviceUrl, conversation)!;
+      final r = teamsPostRequest(post(), bot);
+      expect(r.origin, origin);
+      expect(r.path.value, startsWith(prefix.value));
+    });
+  });
+
+  group('the conversation path prefix', () {
+    test('is the region, then the id percent-encoded with upper-case '
+        'escapes', () {
+      expect(
+        teamsConversationPathPrefix(serviceUrl, conversation)!.value,
+        '/amer/v3/conversations/a%3A1personal%3Bmessageid%3D17/',
+      );
+      expect(
+        teamsConversationPathPrefix(
+          Uri.parse('https://smba.trafficmanager.net/au'),
+          '19:abc@thread.tacv2',
+        )!.value,
+        '/au/v3/conversations/19%3Aabc%40thread.tacv2/',
+      );
+    });
+
+    test('begins every request built for the conversation', () {
+      final prefix = teamsConversationPathPrefix(serviceUrl, conversation)!;
+      for (final r in [
+        teamsPostRequest(post(), bot),
+        teamsPostRequest(post(replyToId: '1730881000000'), bot),
+        teamsUpdateRequest(
+          serviceUrl: serviceUrl,
+          conversation: conversation,
+          activityId: '1730881000000',
+          activity: const {'type': 'message'},
+          signIn: bot,
+        ),
+      ]) {
+        expect(r.path.value, startsWith(prefix.value));
+      }
+    });
+
+    test('never matches another conversation whose id it begins', () {
+      final prefix = teamsConversationPathPrefix(serviceUrl, 'a:1')!;
+      final other = teamsPostRequest(
+        TeamsPost(
+          serviceUrl: serviceUrl,
+          conversation: 'a:12',
+          activity: const {'type': 'message'},
+        ),
+        bot,
+      );
+      expect(other.path.value, isNot(startsWith(prefix.value)));
+    });
+  });
+
   test('a reply posts to the message it answers', () {
     final r = teamsPostRequest(post(replyToId: '1730881000000'), bot);
     expect(r.method, Method.post);

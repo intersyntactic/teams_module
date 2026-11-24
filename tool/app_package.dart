@@ -8,9 +8,9 @@
 /// writes `build/appPackage/<app id>/` and `build/<name>.zip` for each, so
 /// a pool of agent bots (researcher1, reviewer1, …) is one run. NAME is what
 /// people see in Teams and @mention; the registration's own name is not.
-/// Every package has the "Close trajectory" message action.
 /// `--settings-action` adds the message action that opens call settings
-/// from a message's "..." menu, for the bot that coordinates.
+/// from a message's "..." menu, for the bot that coordinates. A trajectory
+/// is closed from the menu on each of its replies' cards, not from here.
 /// `--team-scope` lets the bot be added to a team, for its channels.
 /// `--manifest-id` gives the one package its own id in Teams' app catalog,
 /// apart from its bot's: an entry that still holds the bot's id then
@@ -259,30 +259,11 @@ Map<String, Object?> manifest(
       'supportsFiles': false,
     },
   ],
-  'composeExtensions': [
-    {
-      'botId': appId.value,
-      'commands': [
-        // Static parameters, not fetchTask: Teams draws the form itself, so
-        // the gate answers no dialog, and the submission is a submitAction.
-        {
-          'id': closeTrajectoryCommandId,
-          'type': 'action',
-          'context': ['message'],
-          'fetchTask': false,
-          'title': 'Close trajectory',
-          'description':
-              'End this conversation\'s trajectory; the next '
-              'message starts a new one',
-          'parameters': [
-            {
-              'name': closeTrajectoryConfirmParameter,
-              'title': 'Yes, close this trajectory',
-              'inputType': 'toggle',
-            },
-          ],
-        },
-        if (settingsAction)
+  if (settingsAction)
+    'composeExtensions': [
+      {
+        'botId': appId.value,
+        'commands': [
           {
             'id': callSettingsCommandId,
             'type': 'action',
@@ -291,9 +272,9 @@ Map<String, Object?> manifest(
             'title': 'Call settings',
             'description': 'Choose the model and effort the agent runs with',
           },
-      ],
-    },
-  ],
+        ],
+      },
+    ],
   'validDomains': <String>[],
   // Teams publishes a team-scoped app only if it declares the channel
   // features it supports: tier1 is shared and private channels too.

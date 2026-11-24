@@ -1,10 +1,11 @@
 import 'dart:convert';
 
 import 'package:is_effects/is_effects.dart';
+import 'package:is_shapes/is_shapes.dart' show TrajectoryId;
 import 'package:is_teams_module/is_teams_module.dart';
 import 'package:test/test.dart';
 
-import 'support/fixtures.dart';
+final trajectory = TrajectoryId.parse('a1' * 32)!;
 
 /// The TextBlocks of [activity]'s card, in order.
 List<Map<String, Object?>> _blocks(Map<String, Object?> activity) {
@@ -16,6 +17,20 @@ List<Map<String, Object?>> _blocks(Map<String, Object?> activity) {
   return [
     for (final b in card['body']! as List<Object?>) // cast-ok: as above.
       b! as Map<String, Object?>, // cast-ok: as above.
+  ];
+}
+
+/// The actions on [activity]'s card, in order; none when it has none.
+List<Map<String, Object?>> _actions(Map<String, Object?> activity) {
+  final attachment =
+      (activity['attachments']! as List<Object?>).single!
+          as Map<String, Object?>; // cast-ok: built by this package.
+  final card =
+      attachment['content']! as Map<String, Object?>; // cast-ok: as above.
+  return [
+    for (final a
+        in (card['actions'] as List<Object?>?) ?? []) // cast-ok: as above.
+      a! as Map<String, Object?>, // cast-ok: as above.
   ];
 }
 
@@ -36,19 +51,41 @@ void main() {
   );
 
   group('the card', () {
-    test('a finished reply: its text, then the footer, no actions', () {
+    test('a finished reply: its text, then the footer, and Close trajectory '
+        'in its menu', () {
       final [activity] = teamsReplyActivities(
         const FinishedReply(text: 'hi', usage: usage),
+        trajectory: trajectory,
       );
       expect(activity['type'], 'message');
       expect(_texts(activity), ['hi', 'context 152k of 200k (76%)']);
       expect(_blocks(activity).last['isSubtle'], isTrue);
-      expect(jsonEncode(activity), isNot(contains('actions')));
+      expect(_actions(activity), [
+        {
+          'type': 'Action.Execute',
+          'title': 'Close trajectory',
+          'verb': 'close',
+          'data': {'trajectory': 'a1' * 32},
+          'mode': 'secondary',
+        },
+      ]);
+    });
+
+    test('is pressed closed with the verb the translator reads as a close', () {
+      final [activity] = teamsReplyActivities(
+        const FinishedReply(text: 'hi'),
+        trajectory: trajectory,
+      );
+      expect(
+        CardActionVerb.parse('${_actions(activity).single['verb']}'),
+        CardActionVerb.close,
+      );
     });
 
     test('a cut-off reply says so, above the footer', () {
       final [activity] = teamsReplyActivities(
         const CutOffReply(text: 'half a', usage: usage),
+        trajectory: trajectory,
       );
       expect(_texts(activity), [
         'half a',
@@ -57,9 +94,13 @@ void main() {
       ]);
     });
 
-    test('no usage, no footer', () {
-      final [activity] = teamsReplyActivities(const FinishedReply(text: 'hi'));
+    test('no usage, no footer, but still closable', () {
+      final [activity] = teamsReplyActivities(
+        const FinishedReply(text: 'hi'),
+        trajectory: trajectory,
+      );
       expect(_texts(activity), ['hi']);
+      expect(_actions(activity), hasLength(1));
     });
   });
 
@@ -107,18 +148,24 @@ void main() {
   });
 
   group('a long reply', () {
-    test('is split at blank lines, each part under the cap, the footer and '
-        'cut-off note on the last only', () {
+    test('is split at blank lines, each part under the cap, the footer, '
+        'menu and cut-off note on the last only', () {
       final paragraphs = [for (var i = 0; i < 40; i++) 'p$i ${'x' * 400}'];
       final reply = CutOffReply(text: paragraphs.join('\n\n'), usage: usage);
-      final parts = teamsReplyActivities(reply, byteCap: 4000);
+      final parts = teamsReplyActivities(
+        reply,
+        trajectory: trajectory,
+        byteCap: 4000,
+      );
       expect(parts.length, greaterThan(1));
       for (final p in parts) {
         expect(_bytes(p), lessThanOrEqualTo(4000));
       }
       for (final p in parts.take(parts.length - 1)) {
         expect(_texts(p), hasLength(1));
+        expect(_actions(p), isEmpty);
       }
+      expect(_actions(parts.last), hasLength(1));
       expect(_texts(parts.last).skip(1), [
         '(reply cut off)',
         'context 152k of 200k (76%)',
@@ -155,24 +202,28 @@ void main() {
 
     test('a reply that fits is one part, even an empty one', () {
       expect(splitToFit('', (_) => true), ['']);
-      expect(teamsReplyActivities(const FinishedReply(text: '')), hasLength(1));
+      expect(
+        teamsReplyActivities(
+          const FinishedReply(text: ''),
+          trajectory: trajectory,
+        ),
+        hasLength(1),
+      );
     });
   });
 
   group('the requests', () {
     final signIn = SignIn.parse('cam-teams')!;
+    final endpoint = teamsReplyEndpoint(
+      Uri.parse('https://smba.trafficmanager.net/amer/'),
+      '19:c1@thread.v2',
+    )!;
 
     test('are built from their inputs alone: the same inputs, the same '
         'requests, every field', () {
-      // The airlock records these in its decision before anything leaves,
-      // so building must reach nothing and give the same bytes each time.
-      const teams = TeamsRequestsAnsweringEvents();
-      final event = utf8.encode(jsonEncode(message()));
-      final reply = CutOffReply(
-        text: [for (var i = 0; i < 30; i++) 'p$i ${'é' * 1500}'].join('\n\n'),
-        usage: usage,
-      );
-      String described(List<Request> requests) => jsonEncode([
+      final text = [for (var i = 0; i < 30; i++) 'p$i ${'é' * 1500}']
+          .join('\n\n');
+      String described(List<ProposedRequest> requests) => jsonEncode([
         for (final r in requests)
           [
             '${r.origin}',
@@ -183,68 +234,35 @@ void main() {
             r.body,
           ],
       ]);
-      List<Request> replies() => teams.replyRequests(
-        relayedEvent: event,
-        reply: reply,
+      List<ProposedRequest> built() => postTeamsReplyDrawing(
+        text: text,
+        trajectory: trajectory,
+        replyEndpoint: endpoint,
         signIn: signIn,
-      )!;
-      List<Request> opened() =>
-          teams.trajectoryOpenedRequests(relayedEvent: event, signIn: signIn)!;
-      final firstReplies = described(replies());
-      final firstOpened = described(opened());
-      expect(replies().length, greaterThan(1));
-      expect(described(replies()), firstReplies);
-      expect(described(opened()), firstOpened);
+        footer: contextFooter(usage),
+      );
+      expect(built().length, greaterThan(1));
+      expect(described(built()), described(built()));
     });
 
-    test('are what the airlock is handed, through the interface', () {
-      const BuildsRequestsAnsweringEvents teams =
-          TeamsRequestsAnsweringEvents();
-      final event = utf8.encode(jsonEncode(message()));
-      const reply = FinishedReply(text: 'hi');
-      expect(
-        [
-          for (final r in teams.trajectoryOpenedRequests(
-            relayedEvent: event,
-            signIn: signIn,
-          )!)
-            r.body,
-        ],
-        [jsonEncode(teamsTrajectoryOpenCard)],
-      );
-      expect(
-        [
-          for (final r in teams.replyRequests(
-            relayedEvent: event,
-            reply: reply,
-            signIn: signIn,
-          )!)
-            r.body,
-        ],
-        [for (final a in teamsReplyActivities(reply)) jsonEncode(a)],
-      );
-    });
-
-    test('post each part, in order, to the conversation the event came '
-        'from', () {
-      final event = utf8.encode(
-        jsonEncode({
-          ...message(),
-          'conversation': {'id': '19:c1@thread.v2'},
-        }),
-      );
-      final reply = FinishedReply(
-        text: [for (var i = 0; i < 40; i++) 'p$i ${'x' * 2000}'].join('\n\n'),
-        usage: usage,
-      );
-      final requests = teamsReplyRequests(
-        relayedEvent: event,
-        reply: reply,
+    test('post each part, in order, to the recorded reply endpoint', () {
+      final text = [for (var i = 0; i < 8; i++) 'p$i ${'x' * 2000}']
+          .join('\n\n');
+      final footer = contextFooter(usage);
+      final requests = postTeamsReplyDrawing(
+        text: text,
+        trajectory: trajectory,
+        replyEndpoint: endpoint,
         signIn: signIn,
-      )!;
-      final activities = teamsReplyActivities(reply);
+        footer: footer,
+      );
+      final activities = drawTeamsReply(
+        text,
+        trajectory: trajectory,
+        footer: footer,
+        maxMessages: teamsReplyMaxMessages,
+      );
       expect(requests, hasLength(activities.length));
-      expect(requests.length, greaterThan(1));
       for (var i = 0; i < requests.length; i++) {
         final r = requests[i];
         expect(r.method, Method.post);
@@ -254,62 +272,9 @@ void main() {
           '${r.path}',
           '/amer/v3/conversations/19%3Ac1%40thread.v2/activities',
         );
+        expect(endpoint.covers(r.origin, r.path), isTrue);
         expect(r.body, jsonEncode(activities[i]));
       }
-    });
-
-    test('post the open card, its bytes exactly as they were', () {
-      // The bytes is_airlock_api 0.11.0 published as trajectoryOpenCardBody,
-      // which cards already posted were drawn from.
-      const published =
-          '{"type":"message","attachments":[{"contentType":'
-          '"application/vnd.microsoft.card.adaptive","content":{"\$schema":'
-          '"http://adaptivecards.io/schemas/adaptive-card.json","type":'
-          '"AdaptiveCard","version":"1.5","body":[{"type":"TextBlock",'
-          '"text":"● Open · trajectory started","wrap":true}],"actions":'
-          '[{"type":"Action.Execute","title":"Close trajectory","verb":'
-          '"close"}]}}]}';
-      final [request] = teamsTrajectoryOpenedRequests(
-        relayedEvent: utf8.encode(jsonEncode(message())),
-        signIn: signIn,
-      )!;
-      expect(request.body, published);
-      expect(request.signIn, signIn);
-      expect(
-        '${request.path}',
-        '/amer/v3/conversations/a%3A1personal/activities',
-      );
-    });
-
-    test('the open card is pressed closed with the verb the reading takes', () {
-      final verb = jsonEncode(teamsTrajectoryOpenCard);
-      expect(verb, contains('"verb":"${CardActionVerb.close.asSent}"'));
-    });
-
-    test('are null for bytes that are not a Teams activity', () {
-      expect(
-        teamsTrajectoryOpenedRequests(
-          relayedEvent: utf8.encode('not json'),
-          signIn: signIn,
-        ),
-        isNull,
-      );
-      expect(
-        teamsReplyRequests(
-          relayedEvent: utf8.encode('not json'),
-          reply: const FinishedReply(text: 'hi'),
-          signIn: signIn,
-        ),
-        isNull,
-      );
-      expect(
-        teamsReplyRequests(
-          relayedEvent: utf8.encode(jsonEncode({...message(), 'type': 'x'})),
-          reply: const FinishedReply(text: 'hi'),
-          signIn: signIn,
-        ),
-        isNull,
-      );
     });
   });
 }
