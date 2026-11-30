@@ -13,7 +13,7 @@ carry a bare `vX.Y.Z` tag.
 - Requires is_relay ^0.9.0 (on api ^0.12.0) and checked_json ^0.4.2:
   teams-reply-drawing refuses a `--reply-endpoint` nested more than 512
   deep as a usage error (exit 64) where it could overflow the stack.
-- The lock takes is_web_request_vocabulary 0.1.1: a reply request can't
+- Requires is_web_request_vocabulary ^0.1.1: a reply request can't
   carry two header names that differ only in case. Teams replies send one
   fixed `content-type`, so none changes.
 

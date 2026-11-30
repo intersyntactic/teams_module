@@ -204,8 +204,6 @@ void main() {
         'x',
       ],
       ['--reply-endpoint', 'not json', '--sign-in', 'x'],
-      // Nested too deep to walk without overflowing the stack.
-      ['--reply-endpoint', '${'[' * 600}${']' * 600}', '--sign-in', 'x'],
       // A key named twice would otherwise keep whichever came last.
       [
         '--reply-endpoint',
@@ -236,6 +234,17 @@ void main() {
       expect(err, contains('usage'), reason: '$args');
       expect(err, startsWith('teams-reply-drawing: '), reason: '$args');
     }
+  });
+
+  test('a reply endpoint nested past the decoder limit is refused for its '
+      'depth, as a usage error', () async {
+    // Every other argument is valid, so the depth is the only thing to
+    // refuse; the reason is checked because any non-object would also be 64.
+    final args = [...endpointArgs]..[1] = '${'[' * 600}${']' * 600}';
+    final (code, requests, err) = await run(args);
+    expect(code, 64);
+    expect(requests, isEmpty);
+    expect(err, contains('nested more than 512 deep'));
   });
 
   test('empty or non-UTF-8 stdin is exit 65 and prints nothing', () async {
