@@ -20,7 +20,8 @@
 /// again or reaches the network. The footer says the turn, the step and how
 /// full the model's context is, each when given: `--turn` and `--step`
 /// count from 0, and the footer counts from 1, so `--turn 2 --step 6` shows
-/// `turn 3 · step 7`. `--turn` without `--step` is a loop from before steps
+/// `3.7`: the turn, then the model call's place within it. `--turn` without
+/// `--step` is a loop from before steps
 /// had a name, whose `--turn` carries the step; its footer reads
 /// `turn <N>` as it always has. The trajectory is the one the reply
 /// is in, a TrajectoryId in hex: the reply's "Close trajectory" closes

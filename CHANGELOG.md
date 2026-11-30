@@ -4,7 +4,7 @@ Each version is tagged `is_teams_module-vX.Y.Z` (annotated) on main, and
 the services that use this package pin that tag. Versions up to 0.0.20
 carry a bare `vX.Y.Z` tag.
 
-## 0.0.21
+## 0.0.23
 
 - Requires is_docking_station_api ^0.12.0 and is_conversation_vocabulary
   ^0.2.1. `AddressInExternalSystem` now comes only from the vocabulary;
@@ -16,6 +16,18 @@ carry a bare `vX.Y.Z` tag.
 - Requires is_web_request_vocabulary ^0.1.1: a reply request can't
   carry two header names that differ only in case. Teams replies send one
   fixed `content-type`, so none changes.
+
+## 0.0.22
+
+- teams-reply-drawing's footer shows the turn and step together as
+  `turn.step`, so `--turn 1 --step 2` reads `2.3` where it read
+  `turn 2 · step 3`. It reads right once agent_loop sends `--step` as the
+  model call's place within its turn
+  (https://github.com/intersyntactic/agent_loop/pull/86). Either alone is
+  still named: `turn 3`, `step 7`.
+
+There is no 0.0.21: it was this file's name for 0.0.23 until 0.0.22
+merged first.
 
 ## 0.0.20
 
