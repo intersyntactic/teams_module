@@ -45,10 +45,10 @@ packages:
     dependency: "direct main"
     description:
       name: checked_json
-      sha256: ddc062249d1d11a2cf057a9f3f548532ff4b6d7072b2824f5991c4727253f1e3
+      sha256: cf9454ce33ac6f9c2c00162bd7542692cad1828bb81a6446e1840aed6bea62f2
       url: "https://pub.dev"
     source: hosted
-    version: "0.4.1"
+    version: "0.4.2"
   cli_config:
     dependency: transitive
     description:
@@ -61,10 +61,10 @@ packages:
     dependency: transitive
     description:
       name: cli_util
-      sha256: da2a2b22f919995eb427edab07725e2be0b1281ef26770f6ce3a213355565262
+      sha256: d074d976edc0137e8730a064b22c8e5ea25c7ef7dde32bd94ab736934fb815f5
       url: "https://pub.dev"
     source: hosted
-    version: "0.6.1"
+    version: "0.6.2"
   collection:
     dependency: transitive
     description:
@@ -181,18 +181,18 @@ packages:
     dependency: "direct main"
     description:
       name: is_conversation_vocabulary
-      sha256: "743fa993dc7b7194a507dec64c2df3b8e025243272776b21af5c55736db3f445"
+      sha256: "776cec3cc71e7a5b330ebb613d402db28dbda54c30617d93f1bcd34d79dfab6b"
       url: "https://pub.dev"
     source: hosted
-    version: "0.2.0"
+    version: "0.2.1"
   is_docking_station_api:
     dependency: "direct main"
     description:
       name: is_docking_station_api
-      sha256: "6519c58dd709aec71c76c0317623bf01a188ec84fc127563c0da09163d757436"
+      sha256: "230b8c96e103b45963187f2c922a4860d1d94348b69300e0da9896ca0d702b45"
       url: "https://pub.dev"
     source: hosted
-    version: "0.11.0"
+    version: "0.12.0"
   is_file_request_vocabulary:
     dependency: transitive
     description:
@@ -253,18 +253,18 @@ packages:
     dependency: "direct main"
     description:
       name: is_relay
-      sha256: "4b123e8c478cbef1684c02435cf36b30ae769495abd72f8192204d2d040ad44a"
+      sha256: "6d9fa0f0cf7a403dfa3e07cb483c8f682808cdca43f30c17c14676afda29f0f1"
       url: "https://pub.dev"
     source: hosted
-    version: "0.8.0"
+    version: "0.9.0"
   is_shapes:
     dependency: "direct main"
     description:
       name: is_shapes
-      sha256: aa5d5f37840ab8a09517bcf7313418bdb6ffab2dea29b3ac06d2e95875f8c2e8
+      sha256: "70041be4980eeed3256059d6bee1a4a7efe566d81fb884b6aa957aa005d25994"
       url: "https://pub.dev"
     source: hosted
-    version: "0.6.0"
+    version: "0.6.1"
   is_sign_in_vocabulary:
     dependency: "direct main"
     description:
@@ -285,10 +285,10 @@ packages:
     dependency: "direct main"
     description:
       name: is_web_request_vocabulary
-      sha256: d5604782c15bbfbf647b5deffe8222e8a67b4c05aff1a0799241c7e658f7c0e1
+      sha256: "1ba801121f8a5173508ff97d3a413dbc29c4f8e4597a105548c0fc3fefe7086b"
       url: "https://pub.dev"
     source: hosted
-    version: "0.1.0"
+    version: "0.1.1"
   lints:
     dependency: "direct dev"
     description:

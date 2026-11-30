@@ -204,6 +204,8 @@ void main() {
         'x',
       ],
       ['--reply-endpoint', 'not json', '--sign-in', 'x'],
+      // Nested too deep to walk without overflowing the stack.
+      ['--reply-endpoint', '${'[' * 600}${']' * 600}', '--sign-in', 'x'],
       // A key named twice would otherwise keep whichever came last.
       [
         '--reply-endpoint',
