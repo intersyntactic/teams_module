@@ -89,10 +89,11 @@ List<Map<String, Object?>> drawTeamsReply(
   ];
 }
 
-/// The footer under a reply: `turn 3 · step 7 · context 152k of 200k (76%)`,
-/// with each part only when given, or null when none is. [turn] and [step]
-/// are as shown. A turn is a person's message through to its final reply;
-/// a step is one model call and what it caused.
+/// The footer under a reply: `3.7 · context 152k of 200k (76%)`, with each
+/// part only when given, or null when none is. [turn] and [step] are as
+/// shown, and together read `turn.step`; either alone is named, `turn 3` or
+/// `step 7`. A turn is a person's message through to its final reply; a step
+/// is one model call within that turn and what it caused.
 String? replyFooter({
   int? turn,
   int? step,
@@ -100,8 +101,12 @@ String? replyFooter({
   int? contextWindow,
 }) {
   final parts = [
-    if (turn != null) 'turn $turn',
-    if (step != null) 'step $step',
+    ?switch ((turn, step)) {
+      (final t?, final s?) => '$t.$s',
+      (final t?, null) => 'turn $t',
+      (null, final s?) => 'step $s',
+      (null, null) => null,
+    },
     if (contextTokens != null) contextFooterOf(contextTokens, contextWindow),
   ];
   return parts.isEmpty ? null : parts.join(' · ');

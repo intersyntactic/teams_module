@@ -107,8 +107,9 @@ void main() {
     }
 
     test('counts the turn and step from 1, given them from 0', () async {
-      expect(await footer(['--turn', '2', '--step', '6']), 'turn 3 · step 7');
-      expect(await footer(['--step', '0', '--turn', '0']), 'turn 1 · step 1');
+      expect(await footer(['--turn', '2', '--step', '6']), '3.7');
+      expect(await footer(['--step', '0', '--turn', '0']), '1.1');
+      expect(await footer(['--turn', '1', '--step', '2']), '2.3');
     });
 
     test('says the step alone when given no turn', () async {
@@ -136,7 +137,7 @@ void main() {
           '--context-window',
           '200000',
         ]),
-        'turn 3 · step 7 · context 152k of 200k (76%)',
+        '3.7 · context 152k of 200k (76%)',
       );
     });
   });
