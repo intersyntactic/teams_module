@@ -3,6 +3,15 @@
 Each version is tagged `vX.Y.Z` on main, and the services that use this
 package pin that tag.
 
+## 0.0.22
+
+- teams-reply-drawing's footer shows the turn and step together as
+  `turn.step`, so `--turn 1 --step 2` reads `2.3` where it read
+  `turn 2 · step 3`. It reads right once agent_loop sends `--step` as the
+  model call's place within its turn
+  (https://github.com/intersyntactic/agent_loop/pull/86). Either alone is
+  still named: `turn 3`, `step 7`.
+
 ## 0.0.20
 
 - Requires and locks checked_json ^0.4.1. With 0.4.0, a Bearer token whose JWT header
