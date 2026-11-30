@@ -4,6 +4,12 @@ Each version is tagged `is_teams_module-vX.Y.Z` (annotated) on main, and
 the services that use this package pin that tag. Versions up to 0.0.20
 carry a bare `vX.Y.Z` tag.
 
+## 0.0.24
+
+- The lock holds is_airlock_api at 0.26.0, the version every other build
+  in the api 0.12 window runs. teams_module uses only
+  `WritesReplyRequests`, which 0.26.1 and 0.26.2 leave unchanged.
+
 ## 0.0.23
 
 - Requires is_docking_station_api ^0.12.2 and is_conversation_vocabulary
