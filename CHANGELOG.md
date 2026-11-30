@@ -6,7 +6,7 @@ carry a bare `vX.Y.Z` tag.
 
 ## 0.0.23
 
-- Requires is_docking_station_api ^0.12.0 and is_conversation_vocabulary
+- Requires is_docking_station_api ^0.12.2 and is_conversation_vocabulary
   ^0.2.1. `AddressInExternalSystem` now comes only from the vocabulary;
   the api no longer declares it. The wire is unchanged, so every address
   already in a logbook reads the same.

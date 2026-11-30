@@ -157,10 +157,10 @@ packages:
     dependency: "direct main"
     description:
       name: is_airlock_api
-      sha256: fede8ce44dbb61bad265ebd8f80ee12b1c905ebb5495d5582d8658c48625cd5a
+      sha256: b1b19e250e4a03ad2075d11eab6b578066cebafdcd6226578a9fe868f2ca8af7
       url: "https://pub.dev"
     source: hosted
-    version: "0.26.0"
+    version: "0.26.2"
   is_annotation_shapes:
     dependency: "direct main"
     description:
@@ -189,10 +189,10 @@ packages:
     dependency: "direct main"
     description:
       name: is_docking_station_api
-      sha256: "230b8c96e103b45963187f2c922a4860d1d94348b69300e0da9896ca0d702b45"
+      sha256: "593ee736e007d849dffb39e793fd8f48fc46e8da97fe5a159b63534420694305"
       url: "https://pub.dev"
     source: hosted
-    version: "0.12.0"
+    version: "0.12.2"
   is_file_request_vocabulary:
     dependency: transitive
     description:
