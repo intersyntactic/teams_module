@@ -4,6 +4,15 @@ Each version is tagged `is_teams_module-vX.Y.Z` (annotated) on main, and
 the services that use this package pin that tag. Versions up to 0.0.20
 carry a bare `vX.Y.Z` tag.
 
+## 0.0.26
+
+- The rules-table batch's pins: is_airlock_api ^0.28.0,
+  is_docking_station_api ^0.15.0 and is_relay ^0.11.0, which is on it.
+  No code changes. `WritesReplyRequests` is unchanged in airlock_api
+  0.28.0, and api 0.15.0's changes are to decisions, which teams_module
+  neither reads nor writes; the events it translates into are unchanged.
+- is_conversation_vocabulary stays locked at 0.3.0, the batch's version.
+
 ## 0.0.25
 
 - Requires is_conversation_vocabulary ^0.3.0, with is_docking_station_api
