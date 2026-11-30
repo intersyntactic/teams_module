@@ -24,6 +24,16 @@ carry a bare `vX.Y.Z` tag.
 - Blank lines at the start and end of a reply are dropped, so `hi\n`
   draws as `hi`.
 
+## 0.0.25
+
+- Requires is_conversation_vocabulary ^0.3.0, with is_docking_station_api
+  ^0.14.0, is_airlock_api ^0.27.0 and is_relay ^0.10.0, which are on it.
+  No code changes: teams_module writes only `RepliesUnderWebAddress`, now
+  a `WebReplyEndpoint`, which keeps `admitsAddress`, and it never builds
+  or switches over `RepliesThroughDriverToAddress`. Its readers must be on
+  api 0.14 before anything writes that case; teams_module never does.
+- checked_json stays ^0.4.2: is_relay 0.10.0 holds it below 0.5.0.
+
 ## 0.0.24
 
 - The lock holds is_airlock_api at 0.26.0, the version every other build
