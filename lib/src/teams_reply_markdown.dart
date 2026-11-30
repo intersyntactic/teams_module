@@ -265,7 +265,10 @@ enum TeamsCodeLanguage {
 /// lines. Text with nothing in it but blank lines is one prose block of it
 /// as it is.
 List<ReplyMarkdownBlock> replyMarkdownBlocks(String text) {
-  final lines = text.replaceAll('\r\n', '\n').split('\n');
+  final lines = text
+      .replaceAll('\r\n', '\n')
+      .replaceAll('\r', '\n')
+      .split('\n');
   final blocks = <ReplyMarkdownBlock>[];
   final prose = <String>[];
   void endProse() {
@@ -363,7 +366,11 @@ bool _startsBlock(String line) =>
 /// Whether [line] is a table's header, which [next] is the delimiter row
 /// of: as many cells, each dashes with an optional colon at either end.
 bool _isTableStart(String line, String next) {
-  if (!line.contains('|') || !next.contains('-')) return false;
+  // As GitHub's markdown reads it, the delimiter row has a pipe too, so a
+  // `---` rule under a line ending in `|` is a rule, not a table.
+  if (!line.contains('|') || !next.contains('|') || !next.contains('-')) {
+    return false;
+  }
   final delimiters = _cells(next);
   return delimiters.isNotEmpty &&
       delimiters.every(_delimiterCell.hasMatch) &&
@@ -373,16 +380,42 @@ bool _isTableStart(String line, String next) {
 /// [line]'s cells: split at each `|` not escaped, less a leading and a
 /// trailing one, each trimmed, `\|` read as `|`.
 List<String> _cells(String line) {
-  var body = line.trim();
-  if (body.startsWith('|')) body = body.substring(1);
-  if (body.endsWith('|') && !body.endsWith(r'\|')) {
-    body = body.substring(0, body.length - 1);
+  final body = line.trim();
+  final cells = <String>[];
+  final cell = StringBuffer();
+  var endsAtPipe = false;
+  var i = body.isNotEmpty && body.codeUnitAt(0) == _pipe ? 1 : 0;
+  while (i < body.length) {
+    final unit = body.codeUnitAt(i);
+    // A backslash takes the character after it with it, so only a pipe
+    // that no backslash took separates cells.
+    if (unit == _backslash && i + 1 < body.length) {
+      final next = body.codeUnitAt(i + 1);
+      if (next == _pipe) {
+        cell.writeCharCode(_pipe);
+      } else {
+        cell
+          ..writeCharCode(unit)
+          ..writeCharCode(next);
+      }
+      endsAtPipe = false;
+      i += 2;
+    } else if (unit == _pipe) {
+      cells.add(cell.toString().trim());
+      cell.clear();
+      endsAtPipe = true;
+      i++;
+    } else {
+      cell.writeCharCode(unit);
+      endsAtPipe = false;
+      i++;
+    }
   }
-  return [
-    for (final cell in body.split(RegExp(r'(?<!\\)\|')))
-      cell.trim().replaceAll(r'\|', '|'),
-  ];
+  if (!endsAtPipe) cells.add(cell.toString().trim());
+  return cells;
 }
+
+const _pipe = 0x7C, _backslash = 0x5C;
 
 /// [row] cut or padded with empty cells to [width] cells.
 List<String> _fitRow(List<String> row, int width) => [

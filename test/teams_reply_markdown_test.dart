@@ -164,6 +164,30 @@ void main() {
       );
     });
 
+    test('a backslash takes the character after it, so only an unescaped '
+        'pipe separates cells', () {
+      final [table] = _drawn(
+        [
+          '| a | b |',
+          '| - | - |',
+          r'| C:\\| next |',
+          r'| x\|y | z\\ |',
+        ].join('\n'),
+      );
+      expect(_cellTexts(table), [
+        ['a', 'b'],
+        [r'C:\\', 'next'],
+        ['x|y', r'z\\'],
+      ]);
+    });
+
+    test('a rule under a line ending in a pipe stays a rule, not a table', () {
+      expect(
+        [for (final e in _drawn('ls | grep x |\n---\nafter')) e['type']],
+        ['TextBlock'],
+      );
+    });
+
     test('lines with pipes but no delimiter row stay prose', () {
       expect(_drawn('a | b\nc | d'), [containsPair('type', 'TextBlock')]);
     });
@@ -183,6 +207,11 @@ void main() {
     expect(body[0]['text'], 'Two');
     expect(body[1]['codeSnippet'], 'code');
     expect(body[2]['text'], 'after');
+    expect(_drawn('```\rcode\r```').single['codeSnippet'], 'code');
+  });
+
+  test('splitToFit refuses a fit that no single character meets', () {
+    expect(() => splitToFit('xy', (_) => false), throwsArgumentError);
   });
 
   group('a long reply', () {

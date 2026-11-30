@@ -58,8 +58,8 @@ List<Map<String, Object?>> teamsReplyActivities(
 /// one. Pure: the same inputs draw the same bytes.
 ///
 /// Throws an [ArgumentError] when [maxMessages] is below one, or when
-/// [byteCap] can't hold the card with [footer] and one character of code,
-/// the heaviest a cut can leave a piece.
+/// [byteCap] can't hold the card with [footer] and a piece cut down to one
+/// character.
 List<Map<String, Object?>> drawTeamsReply(
   String text, {
   required TrajectoryId trajectory,
@@ -85,19 +85,6 @@ List<Map<String, Object?>> drawTeamsReply(
   // stays fitting wherever it lands, the last place included.
   final weighCut = cutOff || maxMessages != null;
   bool fits(ReplyMarkdownBlock block) => fitsAsLast([block], cut: weighCut);
-  // A cut can leave a piece as small as one character, which must fit.
-  // `\u0000` is the character JSON writes longest, code is drawn twice, and
-  // the longest language name weighs most.
-  final longestLanguage = TeamsCodeLanguage.values.reduce(
-    (a, b) => b.asSent.length > a.asSent.length ? b : a,
-  );
-  if (!fits(FencedCodeBlock('\u0000', longestLanguage))) {
-    throw ArgumentError.value(
-      byteCap,
-      'byteCap',
-      'is too small for the card and its footer',
-    );
-  }
   final pieces = [
     for (final block in replyMarkdownBlocks(text))
       ...(fits(block) ? [block] : block.splitToFit(fits)),
@@ -180,7 +167,8 @@ String tokenCount(int tokens) {
 /// [text] in parts that each [fits], in order, which joined back with what
 /// was cut between them give [text] again. Cut at a blank line where one
 /// does, else at a line break, else between characters, never inside one.
-/// One part when [text] fits whole, empty or not.
+/// One part when [text] fits whole, empty or not. Throws an
+/// [ArgumentError] when a part would have to be less than one character.
 List<String> splitToFit(String text, bool Function(String part) fits) {
   if (fits(text)) return [text];
   final parts = <String>[];
@@ -235,7 +223,15 @@ List<String> _byCharacters(String line, bool Function(String) fits) {
         high = mid - 1;
       }
     }
-    runs.add(String.fromCharCodes(characters, start, low));
+    final run = String.fromCharCodes(characters, start, low);
+    if (!fits(run)) {
+      throw ArgumentError.value(
+        run,
+        'fits',
+        'refuses even one character, so nothing can be cut to fit it',
+      );
+    }
+    runs.add(run);
     start = low;
   }
   return runs;
