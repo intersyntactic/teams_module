@@ -4,6 +4,23 @@ Each version is tagged `is_teams_module-vX.Y.Z` (annotated) on main, and
 the services that use this package pin that tag. Versions up to 0.0.20
 carry a bare `vX.Y.Z` tag.
 
+## 0.0.26
+
+- A reply's markdown is drawn as the card elements Teams renders it with.
+  A card's TextBlock renders only bold, italic, lists and links, so
+  headings, fenced code, tables and block quotes showed as raw text. Now:
+  a `#` heading is a bold TextBlock sized by its level; fenced code is
+  Teams' CodeBlock, highlighted for the languages Teams names, with the
+  same code in a monospace TextRun as its fallback for clients without
+  CodeBlock (Teams mobile); a table is a Table, header first, falling back
+  to the table as written; a `>` quote is a shaded Container. Everything
+  else stays TextBlock markdown as written.
+- A long reply is cut between blocks, and a block too big for one message
+  is cut into blocks of its own kind: code between lines, a table between
+  rows with its header repeated.
+- Blank lines at the start and end of a reply are dropped, so `hi\n`
+  draws as `hi`.
+
 ## 0.0.24
 
 - The lock holds is_airlock_api at 0.26.0, the version every other build

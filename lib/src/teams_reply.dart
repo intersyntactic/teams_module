@@ -20,6 +20,7 @@ import 'package:is_model_vocabulary/is_model_vocabulary.dart'
 import 'package:is_shapes/is_shapes.dart' show TrajectoryId;
 
 import 'teams_event.dart' show CardActionVerb;
+import 'teams_reply_markdown.dart';
 
 /// The most a message may weigh, encoded, by Microsoft's docs: about 28 KB.
 /// Not yet measured against Teams.
@@ -61,31 +62,58 @@ List<Map<String, Object?>> drawTeamsReply(
   int byteCap = teamsMessageByteCap,
   int? maxMessages,
 }) {
-  bool fitsAsLast(String part, {required bool cut}) =>
+  bool fitsAsLast(List<ReplyMarkdownBlock> body, {required bool cut}) =>
       utf8
           .encode(
             jsonEncode(
-              _activity(part, closes: trajectory, cutOff: cut, footer: footer),
+              _activity(body, closes: trajectory, cutOff: cut, footer: footer),
             ),
           )
           .length <=
       byteCap;
-  // Every part is weighed as the last would be, footer and all, so a part
+  // Every message is weighed as the last would be, footer and all, so one
   // that fits stays fitting wherever it lands.
-  var parts = splitToFit(text, (part) => fitsAsLast(part, cut: cutOff));
+  bool fits(ReplyMarkdownBlock block) => fitsAsLast([block], cut: cutOff);
+  final pieces = [
+    for (final block in replyMarkdownBlocks(text))
+      ...(fits(block) ? [block] : block.splitToFit(fits)),
+  ];
+  var messages = <List<ReplyMarkdownBlock>>[];
+  var body = <ReplyMarkdownBlock>[];
+  for (final piece in pieces) {
+    if (body.isNotEmpty && !fitsAsLast([...body, piece], cut: cutOff)) {
+      messages.add(body);
+      body = [];
+    }
+    body.add(piece);
+  }
+  messages.add(body);
   var cut = cutOff;
-  if (maxMessages != null && parts.length > maxMessages) {
+  if (maxMessages != null && messages.length > maxMessages) {
     cut = true;
-    parts = parts.sublist(0, maxMessages);
-    // The last part must still fit once the cut-off note is in it.
-    final last = parts.removeLast();
-    parts.add(splitToFit(last, (part) => fitsAsLast(part, cut: true)).first);
+    messages = messages.sublist(0, maxMessages);
+    // The last message must still fit once the cut-off note is in it.
+    var last = messages.removeLast();
+    while (last.length > 1 && !fitsAsLast(last, cut: true)) {
+      last = last.sublist(0, last.length - 1);
+    }
+    if (!fitsAsLast(last, cut: true)) {
+      last = [
+        last.single.splitToFit((piece) => fitsAsLast([piece], cut: true)).first,
+      ];
+    }
+    messages.add(last);
   }
   return [
-    for (var i = 0; i < parts.length; i++)
-      i == parts.length - 1
-          ? _activity(parts[i], closes: trajectory, cutOff: cut, footer: footer)
-          : _activity(parts[i], closes: null, cutOff: false, footer: null),
+    for (var i = 0; i < messages.length; i++)
+      i == messages.length - 1
+          ? _activity(
+              messages[i],
+              closes: trajectory,
+              cutOff: cut,
+              footer: footer,
+            )
+          : _activity(messages[i], closes: null, cutOff: false, footer: null),
   ];
 }
 
@@ -201,13 +229,13 @@ List<String> _byCharacters(String line, bool Function(String) fits) {
 }
 
 /// One message: an Adaptive Card 1.5, the shape that rendered in every
-/// tenant tried, holding [text], then the cut-off note and the [footer]
+/// tenant tried, holding [blocks], then the cut-off note and the [footer]
 /// when there are any. A reply's last message [closes] its trajectory:
 /// "Close trajectory" as a secondary action, which Teams draws in the
 /// card's overflow menu rather than as a button, its data naming the
 /// trajectory. A press is read as [CardActionVerb.close].
 Map<String, Object?> _activity(
-  String text, {
+  List<ReplyMarkdownBlock> blocks, {
   required TrajectoryId? closes,
   required bool cutOff,
   required String? footer,
@@ -221,7 +249,7 @@ Map<String, Object?> _activity(
         'type': 'AdaptiveCard',
         'version': '1.5',
         'body': [
-          {'type': 'TextBlock', 'text': text, 'wrap': true},
+          for (final block in blocks) block.cardElement,
           if (cutOff)
             {
               'type': 'TextBlock',
