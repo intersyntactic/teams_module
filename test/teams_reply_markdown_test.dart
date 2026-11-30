@@ -164,10 +164,23 @@ void main() {
     expect(_drawn('\n\nhi\n\n'), [containsPair('text', 'hi')]);
   });
 
+  test(r'reads \r\n as a line break, so a fence and a heading still close', () {
+    final body = _drawn('## Two ##\r\n```\r\ncode\r\n```\r\nafter');
+    expect(
+      [for (final e in body) e['type']],
+      ['TextBlock', 'CodeBlock', 'TextBlock'],
+    );
+    expect(body[0]['text'], 'Two');
+    expect(body[1]['codeSnippet'], 'code');
+    expect(body[2]['text'], 'after');
+  });
+
   group('a long reply', () {
     test('cuts fenced code between lines into code blocks of the same '
-        'language, each message under the cap', () {
-      final lines = [for (var i = 0; i < 200; i++) 'x = $i  # ${'y' * 40}'];
+        'language, blank lines kept, each message under the cap', () {
+      final lines = [
+        for (var i = 0; i < 200; i++) i % 7 == 0 ? '' : 'x = $i  # ${'y' * 40}',
+      ];
       final messages = drawTeamsReply(
         '```py\n${lines.join('\n')}\n```',
         trajectory: trajectory,
@@ -211,6 +224,23 @@ void main() {
       for (final m in messages) {
         expect(_bytes(m), lessThanOrEqualTo(4000));
       }
+    });
+
+    test('draws a table whose header alone is over the cap as its text, cut '
+        'to fit, header included', () {
+      final wide = 'h' * 5000;
+      final source = '| $wide | b |\n| - | - |\n| 1 | 2 |';
+      final messages = drawTeamsReply(
+        source,
+        trajectory: trajectory,
+        byteCap: 4000,
+      );
+      final elements = [for (final m in messages) ..._body(m)];
+      expect({for (final e in elements) e['type']}, {'TextBlock'});
+      for (final m in messages) {
+        expect(_bytes(m), lessThanOrEqualTo(4000));
+      }
+      expect(elements.map((e) => e['text']).join(), contains(wide));
     });
 
     test('puts several small blocks in one message', () {

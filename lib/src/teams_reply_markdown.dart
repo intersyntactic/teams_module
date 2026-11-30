@@ -90,16 +90,33 @@ final class FencedCodeBlock extends ReplyMarkdownBlock {
     },
   };
 
+  /// Cut between lines, blank ones kept, so the pieces joined with `\n`
+  /// are the code again. A line too long alone is cut as [splitToFit]
+  /// cuts text.
   @override
   List<ReplyMarkdownBlock> splitToFit(
     bool Function(ReplyMarkdownBlock piece) fits,
-  ) => [
-    for (final part in _splitText(
-      code,
-      (s) => fits(FencedCodeBlock(s, language)),
-    ))
-      FencedCodeBlock(part, language),
-  ];
+  ) {
+    bool codeFits(String code) => fits(FencedCodeBlock(code, language));
+    final runs = <String>[];
+    String? run;
+    for (final line in code.split('\n')) {
+      final joined = run == null ? line : '$run\n$line';
+      if (codeFits(joined)) {
+        run = joined;
+        continue;
+      }
+      if (run != null) runs.add(run);
+      if (codeFits(line)) {
+        run = line;
+      } else {
+        runs.addAll(_splitText(line, codeFits));
+        run = null;
+      }
+    }
+    if (run != null) runs.add(run);
+    return [for (final run in runs) FencedCodeBlock(run, language)];
+  }
 }
 
 /// A table, its [header] cells first, each row as many cells as the header.
@@ -137,13 +154,15 @@ final class TableBlock extends ReplyMarkdownBlock {
   };
 
   /// Its rows across tables that each [fits], each table with the header.
-  /// A row that fits under no header is drawn as prose, cut to fit.
+  /// A row that fits under no header is drawn as prose, cut to fit, and a
+  /// header that doesn't fit alone makes the whole table prose.
   @override
   List<ReplyMarkdownBlock> splitToFit(
     bool Function(ReplyMarkdownBlock piece) fits,
   ) {
     TableBlock of(List<List<String>> rows) =>
         TableBlock(header, rows, _tableSource(header, rows));
+    if (!fits(of(const []))) return ProseBlock(source).splitToFit(fits);
     final pieces = <ReplyMarkdownBlock>[];
     var run = <List<String>>[];
     for (final row in rows) {
@@ -231,13 +250,14 @@ enum TeamsCodeLanguage {
   }
 }
 
-/// [text] read as blocks, in order. Fenced code, `#` headings, tables with
-/// a delimiter row and `>` quotes are blocks of their own; every run of
+/// [text] read as blocks, in order, a `\r\n` read as `\n`. Fenced code,
+/// `#` headings, tables with a delimiter row and `>` quotes are blocks of
+/// their own; every run of
 /// other lines is prose, kept as written less its blank first and last
 /// lines. Text with nothing in it but blank lines is one prose block of it
 /// as it is.
 List<ReplyMarkdownBlock> replyMarkdownBlocks(String text) {
-  final lines = text.split('\n');
+  final lines = text.replaceAll('\r\n', '\n').split('\n');
   final blocks = <ReplyMarkdownBlock>[];
   final prose = <String>[];
   void endProse() {

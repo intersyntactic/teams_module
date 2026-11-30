@@ -71,9 +71,11 @@ List<Map<String, Object?>> drawTeamsReply(
           )
           .length <=
       byteCap;
-  // Every message is weighed as the last would be, footer and all, so one
-  // that fits stays fitting wherever it lands.
-  bool fits(ReplyMarkdownBlock block) => fitsAsLast([block], cut: cutOff);
+  // Every message is weighed as the last would be, footer and all, and with
+  // the cut-off note whenever the reply could be cut, so one that fits
+  // stays fitting wherever it lands, the last place included.
+  final weighCut = cutOff || maxMessages != null;
+  bool fits(ReplyMarkdownBlock block) => fitsAsLast([block], cut: weighCut);
   final pieces = [
     for (final block in replyMarkdownBlocks(text))
       ...(fits(block) ? [block] : block.splitToFit(fits)),
@@ -81,7 +83,7 @@ List<Map<String, Object?>> drawTeamsReply(
   var messages = <List<ReplyMarkdownBlock>>[];
   var body = <ReplyMarkdownBlock>[];
   for (final piece in pieces) {
-    if (body.isNotEmpty && !fitsAsLast([...body, piece], cut: cutOff)) {
+    if (body.isNotEmpty && !fitsAsLast([...body, piece], cut: weighCut)) {
       messages.add(body);
       body = [];
     }
@@ -92,17 +94,6 @@ List<Map<String, Object?>> drawTeamsReply(
   if (maxMessages != null && messages.length > maxMessages) {
     cut = true;
     messages = messages.sublist(0, maxMessages);
-    // The last message must still fit once the cut-off note is in it.
-    var last = messages.removeLast();
-    while (last.length > 1 && !fitsAsLast(last, cut: true)) {
-      last = last.sublist(0, last.length - 1);
-    }
-    if (!fitsAsLast(last, cut: true)) {
-      last = [
-        last.single.splitToFit((piece) => fitsAsLast([piece], cut: true)).first,
-      ];
-    }
-    messages.add(last);
   }
   return [
     for (var i = 0; i < messages.length; i++)

@@ -16,8 +16,11 @@ carry a bare `vX.Y.Z` tag.
   to the table as written; a `>` quote is a shaded Container. Everything
   else stays TextBlock markdown as written.
 - A long reply is cut between blocks, and a block too big for one message
-  is cut into blocks of its own kind: code between lines, a table between
-  rows with its header repeated.
+  is cut into blocks of its own kind: code between lines, blank ones kept,
+  and a table between rows with its header repeated. A table whose header
+  alone is too big is drawn as its text. When the reply can be cut off,
+  every message keeps room for the note that says so.
+- `\r\n` reads as a line break.
 - Blank lines at the start and end of a reply are dropped, so `hi\n`
   draws as `hi`.
 
