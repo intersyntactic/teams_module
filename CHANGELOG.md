@@ -12,6 +12,23 @@ carry a bare `vX.Y.Z` tag.
   0.28.0, and api 0.15.0's changes are to decisions, which teams_module
   neither reads nor writes; the events it translates into are unchanged.
 - is_conversation_vocabulary stays locked at 0.3.0, the batch's version.
+- A reply's markdown is drawn as the card elements Teams renders it with.
+  A card's TextBlock renders only bold, italic, lists and links, so
+  headings, fenced code, tables and block quotes showed as raw text. Now:
+  a `#` heading is a bold TextBlock sized by its level; fenced code is
+  Teams' CodeBlock, highlighted for the languages Teams names, with the
+  same code in a monospace TextRun as its fallback for clients without
+  CodeBlock (Teams mobile); a table is a Table, header first, falling back
+  to the table as written; a `>` quote is a shaded Container. Everything
+  else stays TextBlock markdown as written.
+- A long reply is cut between blocks, and a block too big for one message
+  is cut into blocks of its own kind: code between lines, blank ones kept,
+  and a table between rows with its header repeated. A table whose header
+  alone is too big is drawn as its text. When the reply can be cut off,
+  every message keeps room for the note that says so.
+- `\r\n` reads as a line break.
+- Blank lines at the start and end of a reply are dropped, so `hi\n`
+  draws as `hi`.
 
 ## 0.0.25
 

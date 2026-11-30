@@ -20,6 +20,7 @@ import 'package:is_model_vocabulary/is_model_vocabulary.dart'
 import 'package:is_shapes/is_shapes.dart' show TrajectoryId;
 
 import 'teams_event.dart' show CardActionVerb;
+import 'teams_reply_markdown.dart';
 
 /// The most a message may weigh, encoded, by Microsoft's docs: about 28 KB.
 /// Not yet measured against Teams.
@@ -31,8 +32,9 @@ const teamsMessageByteCap = 28000;
 const teamsReplyMaxMessages = 10;
 
 /// [reply] as the Teams messages it goes out as, in posting order, each
-/// [teamsMessageByteCap] or less once encoded, the last closing
-/// [trajectory]. Always at least one.
+/// [teamsMessageByteCap] or less once encoded, at most
+/// [teamsReplyMaxMessages], the last closing [trajectory]. Always at least
+/// one.
 List<Map<String, Object?>> teamsReplyActivities(
   ModelReply reply, {
   required TrajectoryId trajectory,
@@ -46,6 +48,7 @@ List<Map<String, Object?>> teamsReplyActivities(
   },
   cutOff: reply is CutOffReply,
   byteCap: byteCap,
+  maxMessages: teamsReplyMaxMessages,
 );
 
 /// The reply [text] drawn for Teams: the messages it shows as, in posting
@@ -53,6 +56,10 @@ List<Map<String, Object?>> teamsReplyActivities(
 /// the menu that closes [trajectory] and, when [cutOff] or when it takes
 /// more than [maxMessages], a note that it was cut off. Always at least
 /// one. Pure: the same inputs draw the same bytes.
+///
+/// Throws an [ArgumentError] when [maxMessages] is below one, or when
+/// [byteCap] can't hold the card with [footer] and a piece cut down to one
+/// character.
 List<Map<String, Object?>> drawTeamsReply(
   String text, {
   required TrajectoryId trajectory,
@@ -61,31 +68,52 @@ List<Map<String, Object?>> drawTeamsReply(
   int byteCap = teamsMessageByteCap,
   int? maxMessages,
 }) {
-  bool fitsAsLast(String part, {required bool cut}) =>
+  if (maxMessages != null && maxMessages < 1) {
+    throw ArgumentError.value(maxMessages, 'maxMessages', 'is below one');
+  }
+  bool fitsAsLast(List<ReplyMarkdownBlock> body, {required bool cut}) =>
       utf8
           .encode(
             jsonEncode(
-              _activity(part, closes: trajectory, cutOff: cut, footer: footer),
+              _activity(body, closes: trajectory, cutOff: cut, footer: footer),
             ),
           )
           .length <=
       byteCap;
-  // Every part is weighed as the last would be, footer and all, so a part
-  // that fits stays fitting wherever it lands.
-  var parts = splitToFit(text, (part) => fitsAsLast(part, cut: cutOff));
+  // Every message is weighed as the last would be, footer and all, and with
+  // the cut-off note whenever the reply could be cut, so one that fits
+  // stays fitting wherever it lands, the last place included.
+  final weighCut = cutOff || maxMessages != null;
+  bool fits(ReplyMarkdownBlock block) => fitsAsLast([block], cut: weighCut);
+  final pieces = [
+    for (final block in replyMarkdownBlocks(text))
+      ...(fits(block) ? [block] : block.splitToFit(fits)),
+  ];
+  var messages = <List<ReplyMarkdownBlock>>[];
+  var body = <ReplyMarkdownBlock>[];
+  for (final piece in pieces) {
+    if (body.isNotEmpty && !fitsAsLast([...body, piece], cut: weighCut)) {
+      messages.add(body);
+      body = [];
+    }
+    body.add(piece);
+  }
+  messages.add(body);
   var cut = cutOff;
-  if (maxMessages != null && parts.length > maxMessages) {
+  if (maxMessages != null && messages.length > maxMessages) {
     cut = true;
-    parts = parts.sublist(0, maxMessages);
-    // The last part must still fit once the cut-off note is in it.
-    final last = parts.removeLast();
-    parts.add(splitToFit(last, (part) => fitsAsLast(part, cut: true)).first);
+    messages = messages.sublist(0, maxMessages);
   }
   return [
-    for (var i = 0; i < parts.length; i++)
-      i == parts.length - 1
-          ? _activity(parts[i], closes: trajectory, cutOff: cut, footer: footer)
-          : _activity(parts[i], closes: null, cutOff: false, footer: null),
+    for (var i = 0; i < messages.length; i++)
+      i == messages.length - 1
+          ? _activity(
+              messages[i],
+              closes: trajectory,
+              cutOff: cut,
+              footer: footer,
+            )
+          : _activity(messages[i], closes: null, cutOff: false, footer: null),
   ];
 }
 
@@ -139,7 +167,8 @@ String tokenCount(int tokens) {
 /// [text] in parts that each [fits], in order, which joined back with what
 /// was cut between them give [text] again. Cut at a blank line where one
 /// does, else at a line break, else between characters, never inside one.
-/// One part when [text] fits whole, empty or not.
+/// One part when [text] fits whole, empty or not. Throws an
+/// [ArgumentError] when a part would have to be less than one character.
 List<String> splitToFit(String text, bool Function(String part) fits) {
   if (fits(text)) return [text];
   final parts = <String>[];
@@ -194,20 +223,28 @@ List<String> _byCharacters(String line, bool Function(String) fits) {
         high = mid - 1;
       }
     }
-    runs.add(String.fromCharCodes(characters, start, low));
+    final run = String.fromCharCodes(characters, start, low);
+    if (!fits(run)) {
+      throw ArgumentError.value(
+        run,
+        'fits',
+        'refuses even one character, so nothing can be cut to fit it',
+      );
+    }
+    runs.add(run);
     start = low;
   }
   return runs;
 }
 
 /// One message: an Adaptive Card 1.5, the shape that rendered in every
-/// tenant tried, holding [text], then the cut-off note and the [footer]
+/// tenant tried, holding [blocks], then the cut-off note and the [footer]
 /// when there are any. A reply's last message [closes] its trajectory:
 /// "Close trajectory" as a secondary action, which Teams draws in the
 /// card's overflow menu rather than as a button, its data naming the
 /// trajectory. A press is read as [CardActionVerb.close].
 Map<String, Object?> _activity(
-  String text, {
+  List<ReplyMarkdownBlock> blocks, {
   required TrajectoryId? closes,
   required bool cutOff,
   required String? footer,
@@ -221,7 +258,7 @@ Map<String, Object?> _activity(
         'type': 'AdaptiveCard',
         'version': '1.5',
         'body': [
-          {'type': 'TextBlock', 'text': text, 'wrap': true},
+          for (final block in blocks) block.cardElement,
           if (cutOff)
             {
               'type': 'TextBlock',
