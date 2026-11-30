@@ -1,7 +1,21 @@
 # Changelog
 
-Each version is tagged `vX.Y.Z` on main, and the services that use this
-package pin that tag.
+Each version is tagged `is_teams_module-vX.Y.Z` (annotated) on main, and
+the services that use this package pin that tag. Versions up to 0.0.20
+carry a bare `vX.Y.Z` tag.
+
+## 0.0.23
+
+- Requires is_docking_station_api ^0.12.2 and is_conversation_vocabulary
+  ^0.2.1. `AddressInExternalSystem` now comes only from the vocabulary;
+  the api no longer declares it. The wire is unchanged, so every address
+  already in a logbook reads the same.
+- Requires is_relay ^0.9.0 (on api ^0.12.0) and checked_json ^0.4.2:
+  teams-reply-drawing refuses a `--reply-endpoint` nested more than 512
+  deep as a usage error (exit 64) where it could overflow the stack.
+- Requires is_web_request_vocabulary ^0.1.1: a reply request can't
+  carry two header names that differ only in case. Teams replies send one
+  fixed `content-type`, so none changes.
 
 ## 0.0.22
 
@@ -11,6 +25,9 @@ package pin that tag.
   model call's place within its turn
   (https://github.com/intersyntactic/agent_loop/pull/86). Either alone is
   still named: `turn 3`, `step 7`.
+
+There is no 0.0.21: it was this file's name for 0.0.23 until 0.0.22
+merged first.
 
 ## 0.0.20
 
