@@ -32,8 +32,9 @@ const teamsMessageByteCap = 28000;
 const teamsReplyMaxMessages = 10;
 
 /// [reply] as the Teams messages it goes out as, in posting order, each
-/// [teamsMessageByteCap] or less once encoded, the last closing
-/// [trajectory]. Always at least one.
+/// [teamsMessageByteCap] or less once encoded, at most
+/// [teamsReplyMaxMessages], the last closing [trajectory]. Always at least
+/// one.
 List<Map<String, Object?>> teamsReplyActivities(
   ModelReply reply, {
   required TrajectoryId trajectory,
@@ -47,6 +48,7 @@ List<Map<String, Object?>> teamsReplyActivities(
   },
   cutOff: reply is CutOffReply,
   byteCap: byteCap,
+  maxMessages: teamsReplyMaxMessages,
 );
 
 /// The reply [text] drawn for Teams: the messages it shows as, in posting
@@ -54,6 +56,10 @@ List<Map<String, Object?>> teamsReplyActivities(
 /// the menu that closes [trajectory] and, when [cutOff] or when it takes
 /// more than [maxMessages], a note that it was cut off. Always at least
 /// one. Pure: the same inputs draw the same bytes.
+///
+/// Throws an [ArgumentError] when [maxMessages] is below one, or when
+/// [byteCap] can't hold the card with [footer] and one character of code,
+/// the heaviest a cut can leave a piece.
 List<Map<String, Object?>> drawTeamsReply(
   String text, {
   required TrajectoryId trajectory,
@@ -62,6 +68,9 @@ List<Map<String, Object?>> drawTeamsReply(
   int byteCap = teamsMessageByteCap,
   int? maxMessages,
 }) {
+  if (maxMessages != null && maxMessages < 1) {
+    throw ArgumentError.value(maxMessages, 'maxMessages', 'is below one');
+  }
   bool fitsAsLast(List<ReplyMarkdownBlock> body, {required bool cut}) =>
       utf8
           .encode(
@@ -76,6 +85,19 @@ List<Map<String, Object?>> drawTeamsReply(
   // stays fitting wherever it lands, the last place included.
   final weighCut = cutOff || maxMessages != null;
   bool fits(ReplyMarkdownBlock block) => fitsAsLast([block], cut: weighCut);
+  // A cut can leave a piece as small as one character, which must fit.
+  // `\u0000` is the character JSON writes longest, code is drawn twice, and
+  // the longest language name weighs most.
+  final longestLanguage = TeamsCodeLanguage.values.reduce(
+    (a, b) => b.asSent.length > a.asSent.length ? b : a,
+  );
+  if (!fits(FencedCodeBlock('\u0000', longestLanguage))) {
+    throw ArgumentError.value(
+      byteCap,
+      'byteCap',
+      'is too small for the card and its footer',
+    );
+  }
   final pieces = [
     for (final block in replyMarkdownBlocks(text))
       ...(fits(block) ? [block] : block.splitToFit(fits)),

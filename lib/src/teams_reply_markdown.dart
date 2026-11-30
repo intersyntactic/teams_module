@@ -91,8 +91,8 @@ final class FencedCodeBlock extends ReplyMarkdownBlock {
   };
 
   /// Cut between lines, blank ones kept, so the pieces joined with `\n`
-  /// are the code again. A line too long alone is cut as [splitToFit]
-  /// cuts text.
+  /// are the code again. A line too long for a message alone is cut
+  /// between characters, and shows as broken across blocks.
   @override
   List<ReplyMarkdownBlock> splitToFit(
     bool Function(ReplyMarkdownBlock piece) fits,
@@ -119,21 +119,29 @@ final class FencedCodeBlock extends ReplyMarkdownBlock {
   }
 }
 
-/// A table, its [header] cells first, each row as many cells as the header.
-/// Each cell is TextBlock markdown. A client without tables draws [source],
-/// the table as the model wrote it.
+/// A table: its [header] row first, then [rows], each row's cells cut or
+/// padded to the header's. Each cell is TextBlock markdown, and each row
+/// keeps the line it was written as. A client without tables draws
+/// [source], those lines as the model wrote them.
 final class TableBlock extends ReplyMarkdownBlock {
-  const TableBlock(this.header, this.rows, this.source);
+  const TableBlock(this.header, this.delimiterLine, this.rows);
 
-  final List<String> header;
-  final List<List<String>> rows;
-  final String source;
+  final TableRowAsWritten header;
+
+  /// The `| --- | :-: |` line under the header, as written.
+  final String delimiterLine;
+
+  final List<TableRowAsWritten> rows;
+
+  /// The table as the model wrote it, line for line.
+  String get source =>
+      [header.line, delimiterLine, for (final row in rows) row.line].join('\n');
 
   @override
   Map<String, Object?> get cardElement => {
     'type': 'Table',
     'columns': [
-      for (final _ in header) {'width': 1},
+      for (final _ in header.cells) {'width': 1},
     ],
     'firstRowAsHeaders': true,
     'showGridLines': true,
@@ -142,7 +150,7 @@ final class TableBlock extends ReplyMarkdownBlock {
         {
           'type': 'TableRow',
           'cells': [
-            for (final cell in row)
+            for (final cell in row.cells)
               {
                 'type': 'TableCell',
                 'items': [_textBlock(cell)],
@@ -153,35 +161,35 @@ final class TableBlock extends ReplyMarkdownBlock {
     'fallback': _textBlock(source),
   };
 
-  /// Its rows across tables that each [fits], each table with the header.
-  /// A row that fits under no header is drawn as prose, cut to fit, and a
-  /// header that doesn't fit alone makes the whole table prose.
+  /// Its rows across tables that each [fits], each with the header. A table
+  /// that can't keep that shape, a header or one row too big for any
+  /// message, is drawn as its [source] instead, cut as prose.
   @override
   List<ReplyMarkdownBlock> splitToFit(
     bool Function(ReplyMarkdownBlock piece) fits,
   ) {
-    TableBlock of(List<List<String>> rows) =>
-        TableBlock(header, rows, _tableSource(header, rows));
-    if (!fits(of(const []))) return ProseBlock(source).splitToFit(fits);
+    TableBlock of(List<TableRowAsWritten> rows) =>
+        TableBlock(header, delimiterLine, rows);
+    final asProse = ProseBlock(source);
+    if (!fits(of(const []))) return asProse.splitToFit(fits);
     final pieces = <ReplyMarkdownBlock>[];
-    var run = <List<String>>[];
+    var run = <TableRowAsWritten>[];
     for (final row in rows) {
       if (fits(of([...run, row]))) {
         run = [...run, row];
         continue;
       }
-      if (run.isNotEmpty) pieces.add(of(run));
-      run = [];
-      if (fits(of([row]))) {
-        run = [row];
-      } else {
-        pieces.addAll(ProseBlock(_rowSource(row)).splitToFit(fits));
-      }
+      if (!fits(of([row]))) return asProse.splitToFit(fits);
+      pieces.add(of(run));
+      run = [row];
     }
-    if (run.isNotEmpty || pieces.isEmpty) pieces.add(of(run));
+    pieces.add(of(run));
     return pieces;
   }
 }
+
+/// A table row: its [cells], and the [line] it was written as.
+typedef TableRowAsWritten = ({List<String> cells, String line});
 
 /// A `>` block quote, its [text] as TextBlock markdown in a shaded
 /// container.
@@ -300,20 +308,22 @@ List<ReplyMarkdownBlock> replyMarkdownBlocks(String text) {
     }
     if (i + 1 < lines.length && _isTableStart(line, lines[i + 1])) {
       endProse();
-      final header = _cells(line);
-      final rows = <List<String>>[];
-      final source = [line, lines[i + 1]];
+      final header = (cells: _cells(line), line: line);
+      final delimiterLine = lines[i + 1];
+      final rows = <TableRowAsWritten>[];
       i += 2;
       // As GitHub's markdown reads it: a table runs to a blank line or the
       // start of another block, a row with no pipe included.
       while (i < lines.length &&
           lines[i].trim().isNotEmpty &&
           !_startsBlock(lines[i])) {
-        rows.add(_fitRow(_cells(lines[i]), header.length));
-        source.add(lines[i]);
+        rows.add((
+          cells: _fitRow(_cells(lines[i]), header.cells.length),
+          line: lines[i],
+        ));
         i++;
       }
-      blocks.add(TableBlock(header, rows, source.join('\n')));
+      blocks.add(TableBlock(header, delimiterLine, rows));
       continue;
     }
     if (_quote.hasMatch(line)) {
@@ -338,12 +348,17 @@ final _heading = RegExp(r'^ {0,3}(#{1,6})(?:[ \t]+(.*))?$');
 final _closingHashes = RegExp(r'[ \t]+#+[ \t]*$');
 final _quote = RegExp(r'^ {0,3}> ?(.*)$');
 final _delimiterCell = RegExp(r'^:?-+:?$');
+final _listItem = RegExp(r'^ {0,3}([-+*]|\d{1,9}[.)])([ \t]|$)');
+final _thematicBreak = RegExp(r'^ {0,3}([-*_])([ \t]*\1){2,}[ \t]*$');
 
-/// Whether [line] opens a fence, a heading or a quote, which end a table.
+/// Whether [line] opens another block, which ends a table: a fence, a
+/// heading, a quote, a list item or a horizontal rule.
 bool _startsBlock(String line) =>
     _fenceOpening.hasMatch(line) ||
     _heading.hasMatch(line) ||
-    _quote.hasMatch(line);
+    _quote.hasMatch(line) ||
+    _listItem.hasMatch(line) ||
+    _thematicBreak.hasMatch(line);
 
 /// Whether [line] is a table's header, which [next] is the delimiter row
 /// of: as many cells, each dashes with an optional colon at either end.
@@ -373,14 +388,6 @@ List<String> _cells(String line) {
 List<String> _fitRow(List<String> row, int width) => [
   for (var c = 0; c < width; c++) c < row.length ? row[c] : '',
 ];
-
-String _rowSource(List<String> row) => '| ${row.join(' | ')} |';
-
-String _tableSource(List<String> header, List<List<String>> rows) => [
-  _rowSource(header),
-  '|${[for (final _ in header) ' --- '].join('|')}|',
-  for (final row in rows) _rowSource(row),
-].join('\n');
 
 /// [line] less up to [indent] leading spaces.
 String _unindent(String line, int indent) =>

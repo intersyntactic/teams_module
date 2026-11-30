@@ -154,6 +154,16 @@ void main() {
       });
     });
 
+    test('ends at a list item or a horizontal rule, as at a blank line', () {
+      final body = _drawn('| a | b |\n| - | - |\n| 1 | 2 |\n- next\n- then');
+      expect([for (final e in body) e['type']], ['Table', 'TextBlock']);
+      expect(body[1]['text'], '- next\n- then');
+      expect(
+        [for (final e in _drawn('| a |\n| - |\n| 1 |\n---\nafter')) e['type']],
+        ['Table', 'TextBlock'],
+      );
+    });
+
     test('lines with pipes but no delimiter row stay prose', () {
       expect(_drawn('a | b\nc | d'), [containsPair('type', 'TextBlock')]);
     });
@@ -241,6 +251,56 @@ void main() {
         expect(_bytes(m), lessThanOrEqualTo(4000));
       }
       expect(elements.map((e) => e['text']).join(), contains(wide));
+    });
+
+    test('a split table falls back to its rows as written, escapes and '
+        'alignment kept', () {
+      final rows = [for (var i = 0; i < 120; i++) '| $i | x\\|y ${'z' * 40} |'];
+      final messages = drawTeamsReply(
+        ['| n | text |', '| :- | --: |', ...rows].join('\n'),
+        trajectory: trajectory,
+        byteCap: 4000,
+      );
+      final fallbacks = [
+        for (final m in messages) ...[
+          for (final e in _body(m))
+            if (e['type'] == 'Table')
+              '${(e['fallback']! as Map<String, Object?>)['text']}', // cast-ok: built by this package.
+        ],
+      ];
+      expect(fallbacks.length, greaterThan(1));
+      for (final f in fallbacks) {
+        expect(f, startsWith('| n | text |\n| :- | --: |\n'));
+      }
+      expect([for (final f in fallbacks) ...f.split('\n').skip(2)], rows);
+    });
+
+    test('a table with a row too wide for any message is drawn as its text, '
+        'header and all', () {
+      final source = '| n | text |\n| - | - |\n| 1 | ${'w' * 6000} |';
+      final messages = drawTeamsReply(
+        source,
+        trajectory: trajectory,
+        byteCap: 4000,
+      );
+      final elements = [for (final m in messages) ..._body(m)];
+      expect({for (final e in elements) e['type']}, {'TextBlock'});
+      expect(elements.first['text'], startsWith('| n | text |'));
+      for (final m in messages) {
+        expect(_bytes(m), lessThanOrEqualTo(4000));
+      }
+    });
+
+    test('refuses a cap on messages below one, and a byte cap the card '
+        'itself overfills', () {
+      expect(
+        () => drawTeamsReply('hi', trajectory: trajectory, maxMessages: 0),
+        throwsArgumentError,
+      );
+      expect(
+        () => drawTeamsReply('hi', trajectory: trajectory, byteCap: 100),
+        throwsArgumentError,
+      );
     });
 
     test('puts several small blocks in one message', () {
