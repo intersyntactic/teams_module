@@ -1,7 +1,15 @@
 # Changelog
 
-Each version is tagged `vX.Y.Z` on main, and the services that use this
-package pin that tag.
+Each version is tagged `is_teams_module-vX.Y.Z` (annotated) on main, and
+the services that use this package pin that tag. Versions up to 0.0.20
+carry a bare `vX.Y.Z` tag.
+
+## 0.0.21
+
+- Requires is_docking_station_api ^0.12.0 and is_conversation_vocabulary
+  ^0.2.1. `AddressInExternalSystem` now comes only from the vocabulary;
+  the api no longer declares it. The wire is unchanged, so every address
+  already in a logbook reads the same.
 
 ## 0.0.20
 
