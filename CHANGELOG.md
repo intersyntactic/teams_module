@@ -1,8 +1,15 @@
 # Changelog
 
-Each version is tagged `is_teams_module-vX.Y.Z` (annotated) on main, and
-the services that use this package pin that tag. Versions up to 0.0.20
+Each version is tagged `is_teams_module-vX.Y.Z` (annotated) on main.
+From 0.0.27 each is also published on pub.dev, where services depend on
+it; earlier versions are tags only, pinned by git. Versions up to 0.0.20
 carry a bare `vX.Y.Z` tag.
+
+## 0.0.27
+
+- Published on pub.dev, so a package published there (the airlock's
+  `TeamsReplyRequests` use) can depend on it. Otherwise 0.0.26: the same
+  code and the same locked versions.
 
 ## 0.0.26
 
