@@ -5,7 +5,7 @@ From 0.0.27 each is also published on pub.dev, where services depend on
 it; earlier versions are tags only, pinned by git. Versions up to 0.0.20
 carry a bare `vX.Y.Z` tag.
 
-## 0.0.28
+## 0.0.29
 
 - `is_docking_station_api ^0.16.0` and `is_relay ^0.12.0`. 0.16.0 adds
   a `PersonChoseCallSettings` case to `TranslatedEvent`; teams_module
