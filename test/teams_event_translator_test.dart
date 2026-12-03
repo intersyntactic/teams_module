@@ -633,6 +633,8 @@ void main() {
         ShownMessageJudged() => 'responded ${r.key} ${r.to} ${r.verdict}',
         PersonAskedToCloseTrajectory() =>
           'asked to close ${r.key} ${r.from} ${r.message}',
+        PersonChoseCallSettings() =>
+          'chose call settings ${r.key} ${r.from} ${r.on}',
         NothingToAdmit() => 'nothing',
       };
       expect(
