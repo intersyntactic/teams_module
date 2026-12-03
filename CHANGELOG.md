@@ -5,6 +5,13 @@ From 0.0.27 each is also published on pub.dev, where services depend on
 it; earlier versions are tags only, pinned by git. Versions up to 0.0.20
 carry a bare `vX.Y.Z` tag.
 
+## 0.0.28
+
+- Locks `is_web_address_vocabulary` 0.1.3, where an error message no
+  longer echoes a refused value (which can hold a signed URL's token), so
+  every build in the rules-table batch locks the same version. Otherwise
+  0.0.27: the same code and constraints.
+
 ## 0.0.27
 
 - Published on pub.dev, so a package published there (the airlock's
