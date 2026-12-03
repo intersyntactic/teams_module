@@ -2,7 +2,8 @@
 /// holding the manifest and the two icons Teams requires.
 ///
 ///     dart run tool/app_package.dart [--version 1.2.3] [--settings-action]
-///         APP_ID=NAME [APP_ID=NAME ...]
+///         [--team-scope] [--manifest-version 1.21|1.25]
+///         [--manifest-id GUID] APP_ID=NAME [APP_ID=NAME ...]
 ///
 /// writes `build/appPackage/<app id>/` and `build/<name>.zip` for each, so
 /// a pool of agent bots (researcher1, reviewer1, …) is one run. NAME is what
@@ -10,10 +11,13 @@
 /// `--settings-action` adds the message action that opens call settings
 /// from a message's "..." menu, for the bot that coordinates. A trajectory
 /// is closed from the menu on each of its replies' cards, not from here.
+/// `--team-scope` lets the bot be added to a team, for its channels.
+/// `--manifest-id` gives the one package its own id in Teams' app catalog,
+/// apart from its bot's: an entry that still holds the bot's id then
+/// doesn't block the upload.
 ///
-/// Manifest 1.21, not the newest: this app uses nothing newer than a bot in
-/// personal and group-chat scopes, and an older version is the one an
-/// upload validator that lags behind still accepts.
+/// Each manifest is checked against Microsoft's schema for its version
+/// before its zip is written, and a manifest that fails writes no zip.
 library;
 
 import 'dart:convert';
@@ -22,8 +26,32 @@ import 'dart:math';
 import 'dart:typed_data';
 
 import 'package:is_teams_module/is_teams_module.dart';
+import 'package:json_schema/json_schema.dart';
 
-const manifestVersion = '1.21';
+/// The manifest versions a package can be written in. Not the newest: this
+/// app uses nothing newer, and an upload validator that lags behind still
+/// accepts an older one.
+enum ManifestVersion {
+  v1_21('1.21'),
+  v1_25('1.25');
+
+  const ManifestVersion(this.value);
+
+  final String value;
+
+  /// Whether it has `supportsChannelFeatures`, which Teams requires of an
+  /// app that can be added to a team.
+  bool get declaresChannelFeatures => index >= v1_25.index;
+
+  Uri get schema => Uri.https(
+    'developer.microsoft.com',
+    '/json-schemas/teams/v$value/MicrosoftTeams.schema.json',
+  );
+
+  static ManifestVersion? parse(String s) =>
+      values.where((v) => v.value == s).firstOrNull;
+}
+
 // The icon's palette, worked out in OKLCH so that equal numbers look
 // equally light: every pastel has the same lightness (0.87) and chroma
 // (0.075) and differs only in hue, spread around the wheel and skipping the
@@ -33,13 +61,18 @@ const _cream = (0xf5, 0xee, 0xe0); // the trajectories launched from it
 const _butter = (0xeb, 0xd1, 0x9c); // the trajectory, hue 85
 
 Future<void> main(List<String> args) async {
-  const usage =
+  final usage =
       'usage: dart run tool/app_package.dart [--version 1.2.3] '
-      '[--settings-action] APP_ID=NAME [APP_ID=NAME ...]';
+      '[--settings-action] [--team-scope] '
+      '[--manifest-version ${ManifestVersion.values.map((v) => v.value).join('|')}] '
+      '[--manifest-id GUID] APP_ID=NAME [APP_ID=NAME ...]';
   // Teams takes a replacement package only if its version is higher than
   // the one already uploaded, so a re-upload names the next version.
   var version = '0.0.1';
   var settingsAction = false;
+  var teamScope = false;
+  ManifestVersion? chosenVersion;
+  BotAppId? manifestId;
   final bots = <(BotAppId, String)>[];
   for (var i = 0; i < args.length; i++) {
     // wire-ok: command-line flags, read once here.
@@ -48,6 +81,23 @@ Future<void> main(List<String> args) async {
         version = args[++i];
       case '--settings-action':
         settingsAction = true;
+      case '--team-scope':
+        teamScope = true;
+      case '--manifest-version' when i + 1 < args.length:
+        chosenVersion = ManifestVersion.parse(args[++i]);
+        if (chosenVersion == null) {
+          stderr.writeln(
+            'abort: "${args[i]}" is not a manifest version\n$usage',
+          );
+          exit(64);
+        }
+      case '--manifest-id' when i + 1 < args.length:
+        // A catalog id is a GUID, the shape a bot's app id has.
+        manifestId = BotAppId.parse(args[++i]);
+        if (manifestId == null) {
+          stderr.writeln('abort: "${args[i]}" is not a GUID\n$usage');
+          exit(64);
+        }
       case final pair:
         final eq = pair.indexOf('=');
         final id = eq < 0 ? null : BotAppId.parse(pair.substring(0, eq));
@@ -78,17 +128,49 @@ Future<void> main(List<String> args) async {
     stderr.writeln('abort: two names make the same file name');
     exit(64);
   }
+  final manifestVersion =
+      chosenVersion ??
+      (teamScope ? ManifestVersion.v1_25 : ManifestVersion.v1_21);
+  if (teamScope && !manifestVersion.declaresChannelFeatures) {
+    stderr.writeln(
+      'abort: a team-scoped app needs supportsChannelFeatures, which '
+      'manifest ${manifestVersion.value} lacks; use '
+      '${ManifestVersion.v1_25.value} or later',
+    );
+    exit(64);
+  }
+  if (manifestId != null && bots.length != 1) {
+    stderr.writeln(
+      'abort: --manifest-id names one package, not ${bots.length}',
+    );
+    exit(64);
+  }
 
+  final schema = await _schema(manifestVersion);
   final colour = icon(192, outline: false);
   final outlined = icon(32, outline: true);
   for (final (appId, name) in bots) {
+    final m = manifest(
+      appId,
+      name,
+      version,
+      manifestVersion: manifestVersion,
+      manifestId: manifestId,
+      settingsAction: settingsAction,
+      teamScope: teamScope,
+    );
+    final failures = schema.validate(m).errors;
+    if (failures.isNotEmpty) {
+      stderr.writeln(
+        'abort: "$name" fails the ${manifestVersion.value} schema:\n'
+        '${failures.map((e) => '  $e').join('\n')}',
+      );
+      exit(1);
+    }
     final dir = Directory('build/appPackage/$appId')
       ..createSync(recursive: true);
-    File('${dir.path}/manifest.json').writeAsStringSync(
-      const JsonEncoder.withIndent(
-        '  ',
-      ).convert(manifest(appId, name, version, settingsAction: settingsAction)),
-    );
+    File('${dir.path}/manifest.json')
+        .writeAsStringSync(const JsonEncoder.withIndent('  ').convert(m));
     File('${dir.path}/color.png').writeAsBytesSync(colour);
     File('${dir.path}/outline.png').writeAsBytesSync(outlined);
 
@@ -107,7 +189,28 @@ Future<void> main(List<String> args) async {
       stderr.writeln('abort: zip failed for "$name": ${r.stderr}');
       exit(1);
     }
-    stdout.writeln('wrote ${zip.path} for "$name" ($appId)');
+    stdout.writeln(
+      'wrote ${zip.path} for "$name" (bot $appId, '
+      'catalog id ${manifestId ?? appId}, manifest ${manifestVersion.value})',
+    );
+  }
+}
+
+/// Microsoft's published schema for [version], fetched once per run.
+Future<JsonSchema> _schema(ManifestVersion version) async {
+  final client = HttpClient();
+  try {
+    final response = await (await client.getUrl(version.schema)).close();
+    final text = await response.transform(utf8.decoder).join();
+    if (response.statusCode != 200) {
+      stderr.writeln(
+        'abort: ${version.schema} answered ${response.statusCode}',
+      );
+      exit(1);
+    }
+    return JsonSchema.create(text);
+  } finally {
+    client.close();
   }
 }
 
@@ -116,18 +219,21 @@ Future<void> main(List<String> args) async {
 String _fileName(String name) =>
     name.toLowerCase().replaceAll(RegExp('[^a-z0-9]+'), '-');
 
+/// The manifest for the bot [appId]. Its catalog id is [manifestId], or
+/// the bot's own id when there is none.
 Map<String, Object?> manifest(
   BotAppId appId,
   String name,
   String version, {
+  ManifestVersion manifestVersion = ManifestVersion.v1_21,
+  BotAppId? manifestId,
   bool settingsAction = false,
+  bool teamScope = false,
 }) => {
-  r'$schema':
-      'https://developer.microsoft.com/json-schemas/teams/'
-      'v$manifestVersion/MicrosoftTeams.schema.json',
-  'manifestVersion': manifestVersion,
+  r'$schema': manifestVersion.schema.toString(),
+  'manifestVersion': manifestVersion.value,
   'version': version,
-  'id': appId.value,
+  'id': (manifestId ?? appId).value,
   'developer': {
     'name': 'Enspyr',
     'websiteUrl': 'https://enspyr.co',
@@ -148,7 +254,7 @@ Map<String, Object?> manifest(
   'bots': [
     {
       'botId': appId.value,
-      'scopes': ['personal', 'groupChat'],
+      'scopes': ['personal', 'groupChat', if (teamScope) 'team'],
       'isNotificationOnly': false,
       'supportsFiles': false,
     },
@@ -170,6 +276,9 @@ Map<String, Object?> manifest(
       },
     ],
   'validDomains': <String>[],
+  // Teams publishes a team-scoped app only if it declares the channel
+  // features it supports: tier1 is shared and private channels too.
+  if (teamScope) 'supportsChannelFeatures': 'tier1',
 };
 
 /// A trajectory drawn as a transit map. It runs in butter from its root up

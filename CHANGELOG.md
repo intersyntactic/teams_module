@@ -10,6 +10,12 @@ carry a bare `vX.Y.Z` tag.
 - `is_docking_station_api ^0.16.0` and `is_relay ^0.12.0`. 0.16.0 adds
   a `PersonChoseCallSettings` case to `TranslatedEvent`; teams_module
   does not build one yet, so what it translates is unchanged.
+## 0.0.28
+
+- Locks `is_web_address_vocabulary` 0.1.3, where an error message no
+  longer echoes a refused value (which can hold a signed URL's token), so
+  every build in the rules-table batch locks the same version. Otherwise
+  0.0.27: the same code and constraints.
 
 ## 0.0.27
 
