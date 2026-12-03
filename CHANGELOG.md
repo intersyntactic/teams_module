@@ -5,6 +5,15 @@ From 0.0.27 each is also published on pub.dev, where services depend on
 it; earlier versions are tags only, pinned by git. Versions up to 0.0.20
 carry a bare `vX.Y.Z` tag.
 
+## 0.0.30
+
+- The checked_json 0.5 / is_shapes 0.7 line: `checked_json ^0.5.0`,
+  `is_shapes ^0.7.0`, `is_annotation_shapes ^0.7.0`,
+  `is_docking_station_api ^0.18.0`, `is_airlock_api ^0.29.0` and
+  `is_relay ^0.13.0`, with is_web_address_vocabulary 0.1.4 in the lock.
+  No code changes: teams_module uses none of the id constructors is_shapes
+  0.7 removed, and catches no exception type api 0.17 changed.
+
 ## 0.0.29
 
 - `is_docking_station_api ^0.16.0` and `is_relay ^0.12.0`. 0.16.0 adds
