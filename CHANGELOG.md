@@ -5,6 +5,15 @@ From 0.0.27 each is also published on pub.dev, where services depend on
 it; earlier versions are tags only, pinned by git. Versions up to 0.0.20
 carry a bare `vX.Y.Z` tag.
 
+## 0.0.31
+
+- `is_relay ^0.14.0`, which locks is_logbook_client 0.6.0 (Nick's choice
+  for the 0.7-line deploy window). is_logbook_client 0.6 stops
+  re-exporting `Kind`, `ObjectId`, `EntryId` and `TrajectoryId`;
+  teams_module takes `TrajectoryId` from is_shapes and depends on
+  is_logbook_client only through is_relay, so no code changes.
+  is_logbook_format stays 0.1.0; every other locked version is 0.0.30's.
+
 ## 0.0.30
 
 - The checked_json 0.5 / is_shapes 0.7 line: `checked_json ^0.5.0`,

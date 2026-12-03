@@ -2,7 +2,7 @@ name: is_teams_module
 description: >-
   The Teams module for intersyntactic: what people say and press in
   Microsoft Teams, taken in as nodes on a trajectory.
-version: 0.0.30
+version: 0.0.31
 repository: https://github.com/intersyntactic/teams_module
 
 environment:
@@ -16,7 +16,7 @@ dependencies:
   is_docking_station_api: ^0.18.0
   is_model_vocabulary: ^0.5.0
   is_outcome_vocabulary: ^0.1.0
-  is_relay: ^0.13.0
+  is_relay: ^0.14.0
   is_shapes: ^0.7.0
   is_sign_in_vocabulary: ^0.1.2
   is_web_address_vocabulary: ^0.1.4
