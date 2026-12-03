@@ -1,5 +1,7 @@
 import 'package:is_annotation_shapes/is_annotation_shapes.dart'
     show ApprovedVerdict, HeldOffVerdict, VerdictOnShownMessage;
+import 'package:is_conversation_vocabulary/is_conversation_vocabulary.dart'
+    show AddressInExternalSystem, ConversationKind, RepliesUnderWebAddress;
 import 'package:is_docking_station_api/is_docking_station_api.dart';
 
 import 'teams_event.dart';
@@ -30,7 +32,8 @@ final teamsEventSource = RelayedEventSource.parse('teams')!;
 ///   the docking station closes it only while it is the trajectory open at
 ///   the press's address, so a forged one reaches only what the presser
 ///   could close anyway;
-/// - a message action's submission, such as call settings';
+/// - a message action's dialog opening, or its submission, such as call
+///   settings';
 /// - an `installationUpdate`, which Teams sends beside the
 ///   `conversationUpdate` of the same join, so one join is read once;
 /// - an edit or a delete, until conversation_shapes has a shape for what a
@@ -65,16 +68,14 @@ final class TeamsEventTranslator
     TeamsEventTranslatorState state,
     RelayedEvent recorded,
   ) {
-    final TeamsEvent? event;
+    final TeamsEvent event;
     try {
       event = teamsRecordedEvent(recorded.bytes);
     } on FormatException {
-      // The gate took these bytes, so this is a body the gate and this
-      // translator disagree about: nothing to admit, rather than a fold that
-      // stops at it every time the docking station starts.
+      // Not a projection this module writes: nothing to admit, rather than
+      // a fold that stops at it every time the docking station starts.
       return (state, const NothingToAdmit());
     }
-    if (event == null) return (state, const NothingToAdmit());
     // Learnt first, so a person quoting themselves is named even when this
     // is the first the logbook has heard from them.
     final next = state.learnt(event);
@@ -102,10 +103,15 @@ final class TeamsEventTranslator
     final addressedTo = teamsBotActor(event.tenant, event.bot);
     // The gate held serviceUrl to the token's `serviceurl` claim, so the
     // origin is the one Microsoft signed for; the path is the conversation.
-    final replyEndpoint = teamsReplyEndpoint(
+    // Teams' Bot Connector takes a reply under a web address that names
+    // the conversation.
+    final replyEndpoint = switch (teamsReplyEndpoint(
       event.serviceUrl,
       event.conversation,
-    );
+    )) {
+      final prefix? => RepliesUnderWebAddress(prefix),
+      null => null,
+    };
     switch (event) {
       case TeamsMessage():
         final key = EventKey.parse('message:${event.id}');
@@ -116,6 +122,10 @@ final class TeamsEventTranslator
           containingAddress: containingAddress,
           addressedTo: addressedTo,
           replyEndpoint: replyEndpoint,
+          conversationKind: teamsConversationKind(event.conversationType),
+          // The app asks for no permission to read every message, so Teams
+          // delivers a bot only its one-to-one chats and what @mentions it.
+          forTheAgent: WhetherForTheAgent.everyMessageHereIsForTheAgent,
           key: key,
           node: node,
         );
@@ -177,13 +187,26 @@ final class TeamsEventTranslator
       case TeamsCardAction() ||
           TeamsMessageUpdate() ||
           TeamsMessageDelete() ||
-          TeamsInvoke() ||
+          TeamsMessageActionOpen() ||
           TeamsMessageActionSubmit() ||
           TeamsInstallationUpdate():
         return null;
     }
   }
 }
+
+/// The kind of conversation Teams' `conversationType` names. A channel is
+/// [ConversationKind.notKnown], never public: a bot's activity doesn't say
+/// whether a channel is standard or private, and calling it public would
+/// claim what the translator can't see. A type Teams doesn't name, or none,
+/// is not known either.
+ConversationKind teamsConversationKind(String? conversationType) =>
+    // wire-ok: Teams' conversationType, read once here.
+    switch (conversationType) {
+      'personal' => ConversationKind.oneToOne,
+      'groupChat' => ConversationKind.groupChat,
+      _ => ConversationKind.notKnown,
+    };
 
 /// What the Teams translator carries from one event to the next: which Entra
 /// user each Teams channel id belongs to, as far as the logbook says. A

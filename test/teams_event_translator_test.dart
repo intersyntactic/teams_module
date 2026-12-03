@@ -4,19 +4,26 @@ import 'dart:typed_data';
 import 'package:checked_json/checked_json.dart';
 import 'package:is_annotation_shapes/is_annotation_shapes.dart'
     show ApprovedVerdict, HeldOffVerdict;
-import 'package:is_conversation_shapes/is_conversation_shapes.dart';
+import 'package:is_conversation_vocabulary/is_conversation_vocabulary.dart'
+    show
+        AddressInExternalSystem,
+        ConversationKind,
+        KnownAuthor,
+        RepliesUnderWebAddress,
+        UnknownAuthor;
 import 'package:is_docking_station_api/is_docking_station_api.dart';
 import 'package:is_content_id/is_content_id.dart' show ObjectId;
 import 'package:is_shapes/is_shapes.dart';
 import 'package:is_teams_module/is_teams_module.dart';
 import 'package:test/test.dart';
 
+import '../tool/app_package.dart' show manifest;
 import 'support/fixtures.dart';
 
-/// [activity] as the docking station hands it over: written as the relay
-/// writes it, and read back from its `teams-event` entry.
+/// [activity] as the docking station hands it over: projected and written
+/// as the relay writes it, and read back from its `teams-event` entry.
 RelayedEvent recorded(Map<String, Object?> activity) =>
-    recordedBytes(utf8.encode(jsonEncode(activity)));
+    recordedBytes(projectedBytes(activity));
 
 /// [bytes] as the relay records them, read back from its entry.
 RelayedEvent recordedBytes(List<int> bytes) {
@@ -136,6 +143,8 @@ Map<String, Object?> added({
 }..remove('text');
 
 void main() {
+  setUpAll(setUpKeys);
+
   group('something said', () {
     test(
       'is MessageSaid, with its UserSaid, in its conversation, under its id',
@@ -152,6 +161,68 @@ void main() {
         expect(said.node.text, 'Looks right to me');
       },
     );
+
+    test(
+      'says the kind of conversation: a channel is never claimed public',
+      () {
+        ConversationKind kindIn(String? conversationType) {
+          final activity = message();
+          activity['conversation'] = {
+            'id': 'a:1personal',
+            'conversationType': ?conversationType,
+            'tenantId': tenant,
+          };
+          final (_, [r]) = fold([activity]);
+          return (r as MessageSaid).conversationKind;
+        }
+
+        expect(kindIn('personal'), ConversationKind.oneToOne);
+        expect(kindIn('groupChat'), ConversationKind.groupChat);
+        // Teams' activity doesn't say whether a channel is standard or
+        // private, so the translator claims neither.
+        expect(kindIn('channel'), ConversationKind.notKnown);
+        expect(kindIn('somethingNew'), ConversationKind.notKnown);
+        expect(kindIn(null), ConversationKind.notKnown);
+      },
+    );
+
+    test('says every message Teams delivers is for the agent, in every kind '
+        'of conversation', () {
+      WhetherForTheAgent forTheAgentIn(String conversationType) {
+        final activity = message();
+        activity['conversation'] = {
+          'id': 'a:1personal',
+          'conversationType': conversationType,
+          'tenantId': tenant,
+        };
+        final (_, [r]) = fold([activity]);
+        return (r as MessageSaid).forTheAgent;
+      }
+
+      for (final type in ['personal', 'groupChat', 'channel']) {
+        expect(
+          forTheAgentIn(type),
+          WhetherForTheAgent.everyMessageHereIsForTheAgent,
+          reason: type,
+        );
+      }
+    });
+
+    test('the app package asks for no permission to read every message, '
+        'which is what makes every delivered message for the agent', () {
+      // If this fails, the package now grants ChannelMessage.Read.Group or
+      // ChatMessage.Read.Chat, so Teams delivers messages that don't
+      // @mention the bot: the translator's forTheAgent must become
+      // per-message before that package ships.
+      final appId = BotAppId.parse('00000000-0000-0000-0000-00000000b07a')!;
+      for (final settingsAction in [false, true]) {
+        final written = jsonEncode(
+          manifest(appId, 'CAM', '1.0.0', settingsAction: settingsAction),
+        );
+        expect(written, isNot(contains('ChannelMessage.Read')));
+        expect(written, isNot(contains('ChatMessage.Read')));
+      }
+    });
 
     test('in a channel thread is in that thread, within its channel', () {
       // As a channel post arrived on 15 Nov: its conversation names the
@@ -437,20 +508,17 @@ void main() {
       }
     });
 
-    test('a message action submitted, whatever its command or data, is '
-        'nothing to admit: no message action closes a trajectory', () {
-      for (final submitted in [
-        messageActionSubmitted(callSettingsCommandId, {'model': 'x'}),
-        // The retired "Close trajectory" action, from an old package.
-        messageActionSubmitted('closeTrajectory', {'confirm': true}),
-        messageActionSubmitted('closeTrajectory', {
-          'confirm': true,
+    // The retired "Close trajectory" action isn't recorded at all: the gate
+    // refuses a command the manifest doesn't declare.
+    test('a message action submitted, whatever its data, is nothing to '
+        'admit: no message action closes a trajectory', () {
+      final (_, [r]) = fold([
+        messageActionSubmitted(callSettingsCommandId, {
+          'model': 'x',
           'trajectory': trajectoryHex,
         }),
-      ]) {
-        final (_, [r]) = fold([submitted]);
-        expect(r, isA<NothingToAdmit>(), reason: '$submitted');
-      }
+      ]);
+      expect(r, isA<NothingToAdmit>());
     });
 
     test('naming no card is nothing to admit', () {
@@ -492,6 +560,34 @@ void main() {
     test('a press of Edit, which only reopens the choice on a card', () {
       final (_, [r]) = fold([pressed('edit')]);
       expect(r, isA<NothingToAdmit>());
+    });
+
+    test('call settings opened or submitted, and an install', () {
+      Map<String, Object?> action(String name) => {
+        ...cardAction(),
+        'name': name,
+        'value': {
+          'commandId': callSettingsCommandId,
+          'messagePayload': {'id': '1730881000000'},
+        },
+      };
+      final (_, translated) = fold([
+        action('composeExtension/fetchTask'),
+        action('composeExtension/submitAction'),
+        {...message(), 'type': 'installationUpdate', 'action': 'add'}
+          ..remove('text'),
+      ]);
+      expect(translated, everyElement(isA<NothingToAdmit>()));
+    });
+
+    test('a raw activity, which is not a projection', () {
+      const translator = TeamsEventTranslator();
+      final (state, r) = translator.step(
+        translator.start,
+        recordedBytes(utf8.encode(jsonEncode(fromBea('act-1')))),
+      );
+      expect(r, isA<NothingToAdmit>());
+      expect(state, same(translator.start));
     });
 
     test('bytes that are not an activity, with the state left as it was', () {
@@ -558,7 +654,7 @@ void main() {
       expect(chat, isNotNull);
       expect(
         translated.map((r) => (r as AddressedEvent).replyEndpoint),
-        everyElement(chat),
+        everyElement(RepliesUnderWebAddress(chat!)),
       );
     });
 
@@ -582,7 +678,9 @@ void main() {
       ]);
       expect(
         (r as MessageSaid).replyEndpoint,
-        teamsReplyEndpoint(Uri.parse(serviceUrl), thread),
+        RepliesUnderWebAddress(
+          teamsReplyEndpoint(Uri.parse(serviceUrl), thread)!,
+        ),
       );
     });
 
@@ -593,7 +691,9 @@ void main() {
       ]);
       expect(
         (r as MessageSaid).replyEndpoint,
-        teamsReplyEndpoint(Uri.parse(au), 'a:1personal'),
+        RepliesUnderWebAddress(
+          teamsReplyEndpoint(Uri.parse(au), 'a:1personal')!,
+        ),
       );
     });
   });

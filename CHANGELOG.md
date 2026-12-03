@@ -1,7 +1,268 @@
 # Changelog
 
-Each version is tagged `vX.Y.Z` on main, and the services that use this
-package pin that tag.
+Each version is tagged `is_teams_module-vX.Y.Z` (annotated) on main.
+From 0.0.27 each is also published on pub.dev, where services depend on
+it; earlier versions are tags only, pinned by git. Versions up to 0.0.20
+carry a bare `vX.Y.Z` tag.
+
+## 0.0.27
+
+- Published on pub.dev, so a package published there (the airlock's
+  `TeamsReplyRequests` use) can depend on it. Otherwise 0.0.26: the same
+  code and the same locked versions.
+
+## 0.0.26
+
+- The rules-table batch's pins: is_airlock_api ^0.28.0,
+  is_docking_station_api ^0.15.0 and is_relay ^0.11.0, which is on it.
+  No code changes. `WritesReplyRequests` is unchanged in airlock_api
+  0.28.0, and api 0.15.0's changes are to decisions, which teams_module
+  neither reads nor writes; the events it translates into are unchanged.
+- is_conversation_vocabulary stays locked at 0.3.0, the batch's version.
+- A reply's markdown is drawn as the card elements Teams renders it with.
+  A card's TextBlock renders only bold, italic, lists and links, so
+  headings, fenced code, tables and block quotes showed as raw text. Now:
+  a `#` heading is a bold TextBlock sized by its level; fenced code is
+  Teams' CodeBlock, highlighted for the languages Teams names, with the
+  same code in a monospace TextRun as its fallback for clients without
+  CodeBlock (Teams mobile); a table is a Table, header first, falling back
+  to the table as written; a `>` quote is a shaded Container. Everything
+  else stays TextBlock markdown as written.
+- A long reply is cut between blocks, and a block too big for one message
+  is cut into blocks of its own kind: code between lines, blank ones kept,
+  and a table between rows with its header repeated. A table whose header
+  alone is too big is drawn as its text. When the reply can be cut off,
+  every message keeps room for the note that says so.
+- `\r\n` reads as a line break.
+- Blank lines at the start and end of a reply are dropped, so `hi\n`
+  draws as `hi`.
+
+## 0.0.25
+
+- Requires is_conversation_vocabulary ^0.3.0, with is_docking_station_api
+  ^0.14.0, is_airlock_api ^0.27.0 and is_relay ^0.10.0, which are on it.
+  No code changes: teams_module writes only `RepliesUnderWebAddress`, now
+  a `WebReplyEndpoint`, which keeps `admitsAddress`, and it never builds
+  or switches over `RepliesThroughDriverToAddress`. Its readers must be on
+  api 0.14 before anything writes that case; teams_module never does.
+- checked_json stays ^0.4.2: is_relay 0.10.0 holds it below 0.5.0.
+
+## 0.0.24
+
+- The lock holds is_airlock_api at 0.26.0, the version every other build
+  in the api 0.12 window runs. teams_module uses only
+  `WritesReplyRequests`, which 0.26.1 and 0.26.2 leave unchanged.
+
+## 0.0.23
+
+- Requires is_docking_station_api ^0.12.2 and is_conversation_vocabulary
+  ^0.2.1. `AddressInExternalSystem` now comes only from the vocabulary;
+  the api no longer declares it. The wire is unchanged, so every address
+  already in a logbook reads the same.
+- Requires is_relay ^0.9.0 (on api ^0.12.0) and checked_json ^0.4.2:
+  teams-reply-drawing refuses a `--reply-endpoint` nested more than 512
+  deep as a usage error (exit 64) where it could overflow the stack.
+- Requires is_web_request_vocabulary ^0.1.1: a reply request can't
+  carry two header names that differ only in case. Teams replies send one
+  fixed `content-type`, so none changes.
+
+## 0.0.22
+
+- teams-reply-drawing's footer shows the turn and step together as
+  `turn.step`, so `--turn 1 --step 2` reads `2.3` where it read
+  `turn 2 · step 3`. It reads right once agent_loop sends `--step` as the
+  model call's place within its turn
+  (https://github.com/intersyntactic/agent_loop/pull/86). Either alone is
+  still named: `turn 3`, `step 7`.
+
+There is no 0.0.21: it was this file's name for 0.0.23 until 0.0.22
+merged first.
+
+## 0.0.20
+
+- Requires and locks checked_json ^0.4.1. With 0.4.0, a Bearer token whose JWT header
+  nests objects about 3,750 deep (about 25 KB) overflowed the stack while
+  the gate read the header, before the signature is checked. That is an
+  Error, which ends the relay, and anyone could send it. 0.4.1 refuses it
+  as a FormatException, read as an unreadable token. An activity body
+  nested as deep is refused as not JSON. The relay should never run
+  v0.0.18 or v0.0.19, which lock 0.4.0. v0.0.16 and v0.0.17 lock 0.2.1 and
+  0.3.0, which don't overflow.
+
+## 0.0.19
+
+- Off `is_effects`, which is broken up into one vocabulary per action:
+  the request and response types now come from is_web_request_vocabulary
+  ^0.1.0, and `Outcome` and its cases from is_outcome_vocabulary ^0.1.0.
+  Their JSON is unchanged.
+- Every dependency at its newest: is_airlock_api ^0.26.0,
+  is_docking_station_api ^0.11.0, is_model_vocabulary ^0.5.0, is_relay
+  ^0.8.0 and is_sign_in_vocabulary ^0.1.2.
+- `MessageSaid` says every message Teams delivers is for the agent
+  (`everyMessageHereIsForTheAgent`): the app asks for no permission to read
+  every message, so Teams delivers a bot only its one-to-one chats and what
+  @mentions it. A docking station reader on is_docking_station_api 0.10
+  refuses the entries this writes.
+
+## 0.0.18
+
+- On the checked_json ^0.4.0 set: checked_json ^0.4.0, is_docking_station_api
+  ^0.10.0, is_airlock_api ^0.25.0, is_conversation_vocabulary ^0.2.0,
+  is_annotation_shapes ^0.5.0, is_model_vocabulary ^0.4.0, is_effects ^0.19.0
+  and is_relay ^0.7.0.
+- `MessageSaid` says what kind of conversation it was said in, by
+  `teamsConversationKind`: `personal` is one-to-one, `groupChat` is a group
+  chat, and a channel, or any type Teams doesn't name, is not known. A
+  channel is never claimed public: a bot's activity doesn't say whether a
+  channel is standard or private.
+- `TeamsReplyRequests` implements `WritesReplyRequests<RepliesUnderWebAddress>`,
+  which is is_airlock_api 0.25's name for the same interface.
+- No change to the projection or the wire: every case's recorded bytes, and
+  `teams-reply-drawing`'s output, are byte for byte what 0.0.17 wrote.
+
+## 0.0.17
+
+- On the checked_json ^0.3.0 set: checked_json ^0.3.0, is_docking_station_api
+  ^0.9.0, is_relay ^0.6.0, is_annotation_shapes ^0.4.0, is_model_vocabulary
+  ^0.3.0 and is_effects ^0.18.0. JSON with a key named twice, or an
+  integer past 2^53 - 1, is refused rather than read.
+- The conversation and reply types (`UserSaid`, `Quote`, `SourceMessageId`,
+  `RepliesUnderWebAddress`, `ReplyContent`, `ReplyText`) come from
+  is_conversation_vocabulary ^0.1.1, which replaces is_conversation_shapes
+  and is_conversation_reply_vocabulary. `WritesWebAddressReplyRequests`
+  comes from is_airlock_api ^0.24.0, which replaces the retired
+  is_reply_requests_api.
+- `teams-reply-drawing` reads `--reply-endpoint` with the same refusals, so
+  an endpoint naming `origin` twice is a usage error (exit 64). Its output is
+  otherwise byte for byte what 0.0.16 printed. No change to the projection or
+  the wire.
+
+## 0.0.16
+
+- is_relay ^0.5.1, which writes with is_logbook_client ^0.4.0, the client
+  for the 0.5 logbook. 0.0.15 locked is_logbook_client 0.3.0 through is_relay
+  0.5.0, so the docking station service, on 0.4, couldn't build on it. No
+  code change. The relay and the docking station still go in together, on
+  this version.
+
+## 0.0.15
+
+- The Teams relay runs on is_relay ^0.5.0's projecting `RelayServer`.
+  Teams' part is `TeamsDeliveryCheck`, a
+  `ChecksAndProjectsDeliveries<TeamsToken>`: `checkHeaders` is
+  `teamsToken`, `checkBody` is `teamsGateBody`. `TeamsRelay`,
+  `recordEvent` and `RecordAnswer` are gone; serving, the 12-second budget,
+  the body read, the write and the bound on writes (600 a minute, 60 at
+  once) are is_relay's.
+- **A `teams-event` entry holds a projection, not the body.** The relay
+  records `TeamsEvent.projection()`: `"projection": 1`, the case, and only
+  the fields the module reads, each typed, with no open subtree. A
+  credential in a field the module never reads (a sign-in token, a
+  single-sign-on token on a card press, a file's pre-authorised download
+  link) is never written, whatever activity it arrives on. Text a person
+  types is kept, on purpose. `teamsRecordedEvent` reads a projection back
+  with `TeamsEvent.fromProjection`, strictly: another version, an unknown
+  case or field, or a raw activity throws, and the translator reads that as
+  nothing to admit.
+- What each case keeps: a message's text, mentions (who, and the name
+  shown), quote, `replyTo` and attachments by type and name only (never
+  an address, since a sharing link carries its grant in its path, and
+  never content); an edit's text and mentions; a card press's verb and the
+  trajectory a Close names, not the rest of its `value`; a message action's
+  command, the message it was opened on, and what a person entered, as
+  text by input id (nothing nested); who joined or left; an install's
+  action.
+- `TeamsSourceSpec.tenants` is a `TenantsTaken`: `TenantsTaken.only(set)`,
+  null for an empty set, or `TenantsTaken.anyTenant` by name. An empty
+  allowlist no longer means every tenant, and the field is required.
+- The gate no longer caps the body: is_relay reads it, and refuses one
+  over its own cap first.
+- **Only kinds with a case are recorded.** A message, edit, delete, card
+  press, conversation update, install, and call settings opened (when the
+  relay has a dialog for it) or submitted. Anything else is refused with a
+  403 and recorded nowhere: typing, reactions, `event` activities, sign-in
+  invokes in any spelling, other invokes, and message actions the manifest
+  doesn't declare. The `signin/*` denylist, the wake sets, the
+  `TeamsInvoke` catch-all and `invokeResponses` are gone;
+  `TeamsSourceSpec.callSettingsDialog` replaces the last.
+- An invoke's response is fixed by its case, and goes out only once the
+  projection is recorded: with the logbook down, opening call settings
+  gets a 503 and no dialog.
+- Every gate refusal is a `TeamsRefusal`, with its own status and a fixed
+  reason. Nothing a sender wrote reaches the log: the token refusals used
+  to print its `kid`, `alg` and `iss`, and the tenant refusal its tenant.
+- `TeamsCardAction.verb`, `.trajectory` and `TeamsMessage.quote` are fields,
+  read once by the gate. New: `TeamsMessageActionOpen`, `TeamsMention`,
+  `TeamsAttachmentReference`, `TeamsMessageAction`, `InstallationAction`.
+- A logbook that doesn't record is a 503 (it was a 500).
+- `BotFrameworkKeySource.keys()` is `current()`, which never waits: a
+  request that arrives before any keys have is refused with a 503, and a
+  refresh starts behind it, at most once every `retryAfter` (a minute)
+  after a failed fetch. `refresh()` fetches, for the relay's boot.
+- `LOGBOOK_SOCKET` must be an absolute path.
+
+## 0.0.14
+
+- A reply's footer says the turn and the step: `turn 3 · step 7 · context
+  …`. A turn is a person's message through to its final reply; a step is
+  one model call and what it caused. `teams-reply-drawing` takes
+  `--step N` beside `--turn N`, both counted from 0, and shows each
+  counted from 1. `replyFooter` takes `step`.
+- `--turn` without `--step` is a loop from before steps had a name, whose
+  `--turn` carries the step: its footer is exactly what 0.0.13 printed. That
+  reading goes once every running loop sends both.
+
+## 0.0.13
+
+- The reply types (`RepliesUnderWebAddress`, `ReplyContent`, `ReplyText`,
+  `ServerAssignedMessageId`) come from is_conversation_reply_vocabulary
+  ^0.1.0. is_docking_station_api ^0.8.0 no longer re-exports them, and
+  is_reply_requests_api ^0.2.0 uses them, so the module and everything it
+  hands a reply endpoint to share one `ReplyEndpoint`. is_reply_vocabulary
+  is gone. No behaviour change: `teams-reply-drawing` prints exactly what
+  0.0.12 printed.
+
+## 0.0.12
+
+- `TeamsReplyRequests` implements is_reply_requests_api's
+  `WritesWebAddressReplyRequests`, so the airlock can post a Teams reply as
+  it posts a Slack one. `draw` gives each message of the reply, as
+  `drawTeamsReply` draws it, as a `POST {prefix}activities` under the
+  recorded `RepliesUnderWebAddress`, with no sign-in (the airlock sets the
+  one it granted) and the response's body kept. `posted` reads the Bot
+  Connector's `{"id"}` from that body: `Ran` with the id, `NothingRan` for a
+  4xx, `StoppedPartway` with nothing done when it can't be told.
+- The footer comes in with the reply's `ReplyContent`, decided with it,
+  rather than being worked out here.
+- `postTeamsReplyDrawing` and `teamsPostToEndpoint` are gone.
+  `teams-reply-drawing` stays until the airlock posts replies itself; it
+  now signs `TeamsReplyRequests`' requests, and prints exactly what 0.0.11
+  printed.
+- On is_effects ^0.17.0, which re-exports nothing, so the module depends on
+  is_model_vocabulary, is_reply_vocabulary, is_sign_in_vocabulary and
+  is_web_address_vocabulary directly.
+
+## 0.0.11
+
+- is_docking_station_api ^0.7.0, which brings is_reply_vocabulary 0.2.0.
+  The lock holds the version set frozen at 05:51 UTC on 25 Nov, the same set
+  as the other builds that compile this package in. No code change.
+
+## 0.0.10
+
+- Every dependency at its newest on pub.dev, so the builds that compile
+  this package in lock the same versions: is_effects ^0.15.0 and
+  is_docking_station_api ^0.6.0 (its JSON is unchanged from 0.5.0). No code
+  change: the module names neither `Outcome.Refused` nor `ModelReply`.
+
+## 0.0.9
+
+- On is_docking_station_api ^0.5.0, where a reply endpoint is the sealed
+  `ReplyEndpoint`. The translator gives Teams' as
+  `RepliesUnderWebAddress(teamsReplyEndpoint(...))`: the Bot Connector
+  takes a reply under a web address that names the conversation.
+  `teams-reply-drawing`'s `--reply-endpoint` is unchanged, still the
+  address prefix itself.
 
 ## 0.0.8
 
