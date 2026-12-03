@@ -3,6 +3,8 @@ import 'package:is_annotation_shapes/is_annotation_shapes.dart'
 import 'package:is_conversation_vocabulary/is_conversation_vocabulary.dart'
     show AddressInExternalSystem, ConversationKind, RepliesUnderWebAddress;
 import 'package:is_docking_station_api/is_docking_station_api.dart';
+import 'package:is_relayed_event_vocabulary/is_relayed_event_vocabulary.dart'
+    show EventKey, RelayedEvent, RelayedEventSource;
 
 import 'teams_event.dart';
 import 'teams_gate.dart';

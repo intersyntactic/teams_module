@@ -5,8 +5,9 @@ import 'dart:typed_data';
 
 import 'package:checked_json/checked_json.dart';
 import 'package:is_content_id/is_content_id.dart' show ObjectId;
-import 'package:is_docking_station_api/is_docking_station_api.dart';
 import 'package:is_relay/is_relay.dart';
+import 'package:is_relayed_event_vocabulary/is_relayed_event_vocabulary.dart'
+    show encodeRelayedEvent;
 import 'package:is_teams_module/is_teams_module.dart';
 import 'package:test/test.dart';
 

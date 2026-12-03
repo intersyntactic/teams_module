@@ -5,6 +5,16 @@ From 0.0.27 each is also published on pub.dev, where services depend on
 it; earlier versions are tags only, pinned by git. Versions up to 0.0.20
 carry a bare `vX.Y.Z` tag.
 
+## 0.0.32
+
+- `is_relay ^0.15.0`, `is_docking_station_api ^0.19.0`, and a direct
+  dependency on `is_relayed_event_vocabulary ^0.1.0`, which now holds
+  `RelayedEvent`, `RelayedEventSource`, `EventKey` and `encodeRelayedEvent`.
+  The relay half imports them from the vocabulary, so a breaking
+  docking station API release no longer needs an is_relay release.
+  Locks is_logbook_client 0.7.0 and is_logbook_format 0.2.0. Behaviour
+  is unchanged.
+
 ## 0.0.31
 
 - `is_relay ^0.14.0`, which locks is_logbook_client 0.6.0 (Nick's choice
