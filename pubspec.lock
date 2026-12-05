@@ -197,10 +197,10 @@ packages:
     dependency: "direct main"
     description:
       name: is_docking_station_api
-      sha256: "1c6b3baea357fc43af1433e05223de7d70f99b87d9960eb0693e30be65c23767"
+      sha256: de843d317111dbdfa27aaf0fee3fc53b37bacf567470574c4eec3439373a3e05
       url: "https://pub.dev"
     source: hosted
-    version: "0.20.0"
+    version: "0.21.0"
   is_file_request_vocabulary:
     dependency: transitive
     description:
@@ -277,10 +277,10 @@ packages:
     dependency: "direct main"
     description:
       name: is_relayed_event_vocabulary
-      sha256: "444445597350e29bbb4f4450105de6b04a282d28a78714512665b9210c17b171"
+      sha256: "48d03766ff3f4aac382d8b0078b6229ee2b89610ed6abcead18c513a687a414a"
       url: "https://pub.dev"
     source: hosted
-    version: "0.1.0"
+    version: "0.2.0"
   is_shapes:
     dependency: "direct main"
     description:
