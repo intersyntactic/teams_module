@@ -1,9 +1,21 @@
 # Changelog
 
-Each version is tagged `is_teams_module-vX.Y.Z` (annotated) on main.
-From 0.0.27 each is also published on pub.dev, where services depend on
-it; earlier versions are tags only, pinned by git. Versions up to 0.0.20
-carry a bare `vX.Y.Z` tag.
+Each version is tagged `is_teams_module-vX.Y.Z` (annotated) on main, or
+on its release branch when it is cut from an earlier tag. From 0.0.27
+each is also published on pub.dev, where services depend on it; earlier
+versions are tags only, pinned by git. Versions up to 0.0.20 carry a bare
+`vX.Y.Z` tag.
+
+## 0.0.33
+
+- Lock only, cut from 0.0.32 on branch release/0.0.33, for the logbook
+  0.8.0 deploy window with is_logbook_client 0.9.0 folded in: is_relay
+  0.14.2 (0.14.1 on is_logbook_client ^0.9.0), is_logbook_client 0.9.0
+  and is_logbook_format 0.2.3. The client reads the write socket's answer
+  with the format's `WriteAnswer`; the bytes don't change, and its new
+  refusal type is is_relay's to read, so no code changes. Every other
+  locked version is 0.0.32's. Not in it: what main has gained since
+  0.0.32, a Close trajectory press acknowledged "Closing…".
 
 ## 0.0.32
 
