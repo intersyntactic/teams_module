@@ -55,7 +55,8 @@ List<Map<String, Object?>> teamsReplyActivities(
 /// order, each [byteCap] or less once encoded, the last carrying [footer],
 /// the menu that closes [trajectory] and, when [cutOff] or when it takes
 /// more than [maxMessages], a note that it was cut off. Always at least
-/// one. Pure: the same inputs draw the same bytes.
+/// one. The last shows [closeState]; which state it shows never changes how
+/// the reply is split. Pure: the same inputs draw the same bytes.
 ///
 /// Throws an [ArgumentError] when [maxMessages] is below one, or when
 /// [byteCap] can't hold the card with [footer] and a piece cut down to one
@@ -67,22 +68,33 @@ List<Map<String, Object?>> drawTeamsReply(
   bool cutOff = false,
   int byteCap = teamsMessageByteCap,
   int? maxMessages,
+  ReplyCardCloseState closeState = ReplyCardCloseState.closeOffered,
 }) {
   if (maxMessages != null && maxMessages < 1) {
     throw ArgumentError.value(maxMessages, 'maxMessages', 'is below one');
   }
   bool fitsAsLast(List<ReplyMarkdownBlock> body, {required bool cut}) =>
-      utf8
-          .encode(
-            jsonEncode(
-              _activity(body, closes: trajectory, cutOff: cut, footer: footer),
-            ),
-          )
-          .length <=
-      byteCap;
-  // Every message is weighed as the last would be, footer and all, and with
-  // the cut-off note whenever the reply could be cut, so one that fits
-  // stays fitting wherever it lands, the last place included.
+      ReplyCardCloseState.values.every(
+        (state) =>
+            utf8
+                .encode(
+                  jsonEncode(
+                    _activity(
+                      body,
+                      closes: trajectory,
+                      cutOff: cut,
+                      footer: footer,
+                      closeState: state,
+                    ),
+                  ),
+                )
+                .length <=
+            byteCap,
+      );
+  // Every message is weighed as the last would be in each close state,
+  // footer and all, and with the cut-off note whenever the reply could be
+  // cut, so one that fits stays fitting wherever it lands, the last place
+  // included, and an edit of the last splits the reply as its post did.
   final weighCut = cutOff || maxMessages != null;
   bool fits(ReplyMarkdownBlock block) => fitsAsLast([block], cut: weighCut);
   final pieces = [
@@ -112,6 +124,7 @@ List<Map<String, Object?>> drawTeamsReply(
               closes: trajectory,
               cutOff: cut,
               footer: footer,
+              closeState: closeState,
             )
           : _activity(messages[i], closes: null, cutOff: false, footer: null),
   ];
@@ -237,17 +250,66 @@ List<String> _byCharacters(String line, bool Function(String) fits) {
   return runs;
 }
 
+/// What a reply's last card shows about closing its trajectory. A reply is
+/// posted [closeOffered]; the card is edited to one of the others once a
+/// press of "Close trajectory" is decided, or isn't in time.
+enum ReplyCardCloseState {
+  /// "Close trajectory" in the card's menu.
+  closeOffered(null),
+
+  /// The trajectory was closed. No menu.
+  closed('Trajectory closed.'),
+
+  /// The close was refused: the trajectory was not the one open. No menu,
+  /// since pressing again can't change that.
+  alreadyClosed('Already closed'),
+
+  /// No decision came in time. A Retry button sends the same close.
+  couldNotClose("Couldn't close");
+
+  const ReplyCardCloseState(this.note);
+
+  /// The line under the footer saying how the close went; null while the
+  /// close is still on offer.
+  final String? note;
+}
+
+/// The last message of reply [text] as drawn with [closeState]: the card
+/// [drawTeamsReply] posted last, with the same arguments, for editing in
+/// place once a close of [trajectory] is decided. Every reply is drawn
+/// weighed for every state, so this weighs no more than [byteCap].
+Map<String, Object?> drawTeamsReplyLastCard(
+  String text, {
+  required TrajectoryId trajectory,
+  required ReplyCardCloseState closeState,
+  String? footer,
+  bool cutOff = false,
+  int byteCap = teamsMessageByteCap,
+  int? maxMessages,
+}) => drawTeamsReply(
+  text,
+  trajectory: trajectory,
+  footer: footer,
+  cutOff: cutOff,
+  byteCap: byteCap,
+  maxMessages: maxMessages,
+  closeState: closeState,
+).last;
+
 /// One message: an Adaptive Card 1.5, the shape that rendered in every
 /// tenant tried, holding [blocks], then the cut-off note and the [footer]
-/// when there are any. A reply's last message [closes] its trajectory:
-/// "Close trajectory" as a secondary action, which Teams draws in the
-/// card's overflow menu rather than as a button, its data naming the
-/// trajectory. A press is read as [CardActionVerb.close].
+/// when there are any. A reply's last message [closes] its trajectory, as
+/// [closeState] shows: on offer, "Close trajectory" is a secondary action,
+/// which Teams draws in the card's overflow menu rather than as a button,
+/// its data naming the trajectory; after, a note under the footer, and for
+/// [ReplyCardCloseState.couldNotClose] a Retry button sending the same
+/// close. A press of either is read as [CardActionVerb.close].
 Map<String, Object?> _activity(
   List<ReplyMarkdownBlock> blocks, {
   required TrajectoryId? closes,
   required bool cutOff,
   required String? footer,
+  ReplyCardCloseState closeState = ReplyCardCloseState.closeOffered,
 }) => {
   'type': 'message',
   'attachments': [
@@ -273,17 +335,41 @@ Map<String, Object?> _activity(
               'wrap': true,
               'isSubtle': true,
             },
+          if (closes != null && closeState.note != null)
+            {
+              'type': 'TextBlock',
+              'text': closeState.note,
+              'wrap': true,
+              if (closeState == ReplyCardCloseState.couldNotClose)
+                'color': 'Attention',
+            },
         ],
         if (closes != null)
-          'actions': [
-            {
-              'type': 'Action.Execute',
-              'title': 'Close trajectory',
-              'verb': CardActionVerb.close.asSent,
-              'data': {'trajectory': closes.hex},
-              'mode': 'secondary',
+          ...switch (closeState) {
+            ReplyCardCloseState.closeOffered => {
+              'actions': [
+                {
+                  'type': 'Action.Execute',
+                  'title': 'Close trajectory',
+                  'verb': CardActionVerb.close.asSent,
+                  'data': {'trajectory': closes.hex},
+                  'mode': 'secondary',
+                },
+              ],
             },
-          ],
+            ReplyCardCloseState.couldNotClose => {
+              'actions': [
+                {
+                  'type': 'Action.Execute',
+                  'title': 'Retry',
+                  'verb': CardActionVerb.close.asSent,
+                  'data': {'trajectory': closes.hex},
+                },
+              ],
+            },
+            ReplyCardCloseState.closed ||
+            ReplyCardCloseState.alreadyClosed => const <String, Object?>{},
+          },
       },
     },
   ],

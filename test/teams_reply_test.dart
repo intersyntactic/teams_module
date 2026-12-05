@@ -212,4 +212,75 @@ void main() {
       );
     });
   });
+
+  group('the last card once a close is decided', () {
+    Map<String, Object?> last(ReplyCardCloseState state) =>
+        drawTeamsReplyLastCard(
+          'hi',
+          trajectory: trajectory,
+          footer: 'context 1k',
+          closeState: state,
+        );
+
+    test('offered: the reply as posted, with no note', () {
+      expect(
+        last(ReplyCardCloseState.closeOffered),
+        drawTeamsReply('hi', trajectory: trajectory, footer: 'context 1k').last,
+      );
+    });
+
+    test('closed: the text and footer kept, a note, and no menu', () {
+      final card = last(ReplyCardCloseState.closed);
+      expect(_texts(card), ['hi', 'context 1k', 'Trajectory closed.']);
+      expect(_actions(card), isEmpty);
+    });
+
+    test('already closed: a note, and no button to press again', () {
+      final card = last(ReplyCardCloseState.alreadyClosed);
+      expect(_texts(card), ['hi', 'context 1k', 'Already closed']);
+      expect(_actions(card), isEmpty);
+    });
+
+    test("couldn't close: a note in the attention colour, and a Retry that "
+        'sends the same close', () {
+      final card = last(ReplyCardCloseState.couldNotClose);
+      expect(_texts(card), ['hi', 'context 1k', "Couldn't close"]);
+      expect(_blocks(card).last['color'], 'Attention');
+      final [retry] = _actions(card);
+      expect(retry['title'], 'Retry');
+      expect(retry['type'], 'Action.Execute');
+      expect(retry.containsKey('mode'), isFalse);
+      expect(CardActionVerb.parse('${retry['verb']}'), CardActionVerb.close);
+      expect(retry['data'], {'trajectory': trajectory.hex});
+    });
+
+    test('a long reply splits the same in every state, and every last card '
+        'fits the cap', () {
+      final text = List.filled(400, 'word ' * 20).join('\n\n');
+      final splits = {
+        for (final state in ReplyCardCloseState.values)
+          state: drawTeamsReply(
+            text,
+            trajectory: trajectory,
+            footer: 'context 1k',
+            byteCap: 4000,
+            closeState: state,
+          ),
+      };
+      final offered = splits[ReplyCardCloseState.closeOffered]!;
+      expect(offered.length, greaterThan(1));
+      for (final MapEntry(key: state, value: parts) in splits.entries) {
+        expect(parts.length, offered.length, reason: '$state');
+        for (var i = 0; i < parts.length - 1; i++) {
+          expect(parts[i], offered[i], reason: '$state, message $i');
+        }
+        expect(_bytes(parts.last), lessThanOrEqualTo(4000), reason: '$state');
+        expect(
+          _blocks(parts.last).first,
+          _blocks(offered.last).first,
+          reason: '$state',
+        );
+      }
+    });
+  });
 }
