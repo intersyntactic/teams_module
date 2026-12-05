@@ -235,24 +235,27 @@ void main() {
       expect(_actions(card), isEmpty);
     });
 
-    test('already closed: a note, and no button to press again', () {
-      final card = last(ReplyCardCloseState.alreadyClosed);
-      expect(_texts(card), ['hi', 'context 1k', 'Already closed']);
+    test('not open at its address: a note, and no button to press again', () {
+      final card = last(ReplyCardCloseState.notOpenAtAddress);
+      expect(_texts(card), ['hi', 'context 1k', 'Not open here']);
       expect(_actions(card), isEmpty);
     });
 
-    test("couldn't close: a note in the attention colour, and a Retry that "
-        'sends the same close', () {
-      final card = last(ReplyCardCloseState.couldNotClose);
-      expect(_texts(card), ['hi', 'context 1k', "Couldn't close"]);
-      expect(_blocks(card).last['color'], 'Attention');
-      final [retry] = _actions(card);
-      expect(retry['title'], 'Retry');
-      expect(retry['type'], 'Action.Execute');
-      expect(retry.containsKey('mode'), isFalse);
-      expect(CardActionVerb.parse('${retry['verb']}'), CardActionVerb.close);
-      expect(retry['data'], {'trajectory': trajectory.hex});
-    });
+    test(
+      "no decision in time: a note in the attention colour, and a Retry that "
+      'sends the same close',
+      () {
+        final card = last(ReplyCardCloseState.noDecisionInTime);
+        expect(_texts(card), ['hi', 'context 1k', "Couldn't close"]);
+        expect(_blocks(card).last['color'], 'Attention');
+        final [retry] = _actions(card);
+        expect(retry['title'], 'Retry');
+        expect(retry['type'], 'Action.Execute');
+        expect(retry.containsKey('mode'), isFalse);
+        expect(CardActionVerb.parse('${retry['verb']}'), CardActionVerb.close);
+        expect(retry['data'], {'trajectory': trajectory.hex});
+      },
+    );
 
     test('a long reply splits the same in every state, and every last card '
         'fits the cap', () {

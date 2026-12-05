@@ -118,11 +118,11 @@ void main() {
       expect(body, isNot(contains('"actions"')));
     });
 
-    test("couldn't close: Retry names the trajectory it was given", () {
+    test("no decision in time: Retry names the trajectory it was given", () {
       final body = writer.drawCloseEditBody(
         trajectory,
         content('hi'),
-        ReplyCardCloseState.couldNotClose,
+        ReplyCardCloseState.noDecisionInTime,
       );
       expect(body, contains('"Retry"'));
       expect(body, contains(trajectory.hex));

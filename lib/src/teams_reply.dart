@@ -260,12 +260,15 @@ enum ReplyCardCloseState {
   /// The trajectory was closed. No menu.
   closed('Trajectory closed.'),
 
-  /// The close was refused: the trajectory was not the one open. No menu,
-  /// since pressing again can't change that.
-  alreadyClosed('Already closed'),
+  /// The close was refused: the trajectory the card names was not the one
+  /// open at its address, whether it had closed, belongs to another
+  /// address, or nothing was open there. No menu, since pressing again
+  /// can't change that.
+  notOpenAtAddress('Not open here'),
 
-  /// No decision came in time. A Retry button sends the same close.
-  couldNotClose("Couldn't close");
+  /// No decision came within the airlock's time limit. A Retry button sends
+  /// the same close, and a later decision can still make it [closed].
+  noDecisionInTime("Couldn't close");
 
   const ReplyCardCloseState(this.note);
 
@@ -302,7 +305,7 @@ Map<String, Object?> drawTeamsReplyLastCard(
 /// [closeState] shows: on offer, "Close trajectory" is a secondary action,
 /// which Teams draws in the card's overflow menu rather than as a button,
 /// its data naming the trajectory; after, a note under the footer, and for
-/// [ReplyCardCloseState.couldNotClose] a Retry button sending the same
+/// [ReplyCardCloseState.noDecisionInTime] a Retry button sending the same
 /// close. A press of either is read as [CardActionVerb.close].
 Map<String, Object?> _activity(
   List<ReplyMarkdownBlock> blocks, {
@@ -340,7 +343,7 @@ Map<String, Object?> _activity(
               'type': 'TextBlock',
               'text': closeState.note,
               'wrap': true,
-              if (closeState == ReplyCardCloseState.couldNotClose)
+              if (closeState == ReplyCardCloseState.noDecisionInTime)
                 'color': 'Attention',
             },
         ],
@@ -357,7 +360,7 @@ Map<String, Object?> _activity(
                 },
               ],
             },
-            ReplyCardCloseState.couldNotClose => {
+            ReplyCardCloseState.noDecisionInTime => {
               'actions': [
                 {
                   'type': 'Action.Execute',
@@ -368,7 +371,7 @@ Map<String, Object?> _activity(
               ],
             },
             ReplyCardCloseState.closed ||
-            ReplyCardCloseState.alreadyClosed => const <String, Object?>{},
+            ReplyCardCloseState.notOpenAtAddress => const <String, Object?>{},
           },
       },
     },
