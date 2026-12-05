@@ -13,8 +13,8 @@ Teams ──POST (Bot Framework JWT)──▶ Teams relay ──event, with cont
                                      │  checks the token against            │  writes nodes,
                                      │  Microsoft's public keys; records    │  feeds the mission
                                      │  a projection, then responds; a card ▼
-                                     │  action gets "Got it"         Bot Connector REST
-                                     │                               (posts and edits cards)
+                                     │  press gets "Got it",         Bot Connector REST
+                                     │  a Close "Closing…"           (posts and edits cards)
 ```
 
 Four things about it are forced by Teams:
@@ -232,6 +232,78 @@ mkdir -p build
 dart compile exe bin/teams_relay.dart --target-os linux --target-arch arm64 \
   -o build/teams_relay-linux-arm64
 ```
+
+## What the Teams relay vouches for, and the risk it carries
+
+is_relay leaves eight things to each source
+([DESIGN.md, "What a source must supply"](https://github.com/intersyntactic/relay/blob/main/DESIGN.md#what-a-source-must-supply)).
+This is how the Teams relay answers each one.
+
+### The accepted risk: approvals rest on the token staying private
+
+The Bot Framework token proves who sent a delivery: the Bot Connector,
+for this bot, on this service URL. It says nothing about the body. With a
+captured token, every field of the activity is the holder's to write,
+`from` included. Two of those fields act as identities downstream.
+`ShownMessageJudged.from` becomes a `NodeApproval` or `NodeCorrection` in
+agent_loop, and `MessageChanged.from` drives withdrawal. So whoever holds a
+captured token can approve, correct or withdraw in anyone's name.
+
+Nick accepted this on 2026-11-24. The owners are teams_module and
+agent_loop. It is accepted because a capture needs the box itself (the TLS
+proxy, its logs, or the loopback hop from the proxy to the relay), and
+because the token expires. The alternative, stopping a sender-only source
+from emitting approvals at all, would end approvals from Teams.
+
+### The eight points
+
+1. **The check.** `TeamsDeliveryCheck` is a `ChecksAndProjectsDeliveries`:
+   the activity body can carry credentials this module never reads (a
+   sign-in token, a pre-authorised download link), so the relay records a
+   closed projection, the `TeamsEvent`, and never the body. The projection
+   keeps the activity's id and conversation, which the `EventKey` is built
+   from, and carries `teamsProjectionVersion`. It is built from the activity
+   alone, with no clock in it. An activity of a kind the module has no case
+   for is refused unrecorded.
+2. **The budget.** 12 seconds. Teams expects an answer within 15, which
+   leaves 3 for the write and the answer.
+3. **The body cap and the write rate.** The write rate is bounded at 600 a
+   minute with bursts of 60. The body cap is is_relay's default of 1 MiB:
+   `bin/teams_relay.dart` doesn't set `maxBodyBytes`, though a Teams
+   activity is far smaller. That is a gap still to close.
+4. **A delivery that gets a 5xx.** Teams resends anything it gets no
+   answer to within 15 seconds, and a 5xx is expected to be resent the
+   same way. That resend behaviour is what the code relies on; it has not
+   been measured here. There is no sweep: Teams offers no way to ask for a
+   delivery again, and a one-to-one chat can't be read back without
+   permission over every chat in the tenant. A delivery Teams gives up on
+   is lost.
+5. **What the signature covers.** The sender only: the token's signature,
+   issuer, audience (exactly one configured bot), expiry and not-before
+   (with 5 minutes of clock skew), and its `serviceurl` claim, which must
+   match the activity's. It covers no part of the body, so the body is the
+   token holder's (the accepted risk above). The token has a time, so a
+   captured token stops working when it expires; within that time, it can
+   send any body.
+6. **What decides what is recorded.** The check reads one header,
+   `Authorization`, and only to decide authenticity. Everything recorded
+   comes from the body, and the body is not covered at all. That is what the
+   accepted risk above records, not a gap in the check. The tenant allowlist
+   and the `msteams` channel check read the body, and refuse; they don't
+   choose a label.
+7. **Redelivery.** The `EventKey` is built from Teams' own activity id
+   (`message:<id>`, `conversationUpdate:<id>`, `invoke:<id>`), so a resend
+   of the same activity is decided once, even if its bytes differ.
+8. **Configuration that fails closed.** With `TEAMS_APP_IDS`,
+   `TEAMS_TENANT_ALLOWLIST` or `LOGBOOK_SOCKET` missing or malformed, the
+   relay refuses to start (exit 78) rather than starting and refusing
+   everything; an empty tenant list can't mean "every tenant". Microsoft's
+   signing keys are fetched once at boot and then refreshed every 12 hours
+   in the background, read from memory, so no request waits on a fetch.
+   Until the first set arrives, every delivery is answered 503 at the door,
+   and a failed refresh keeps the last set. A token signed by a key
+   Microsoft published since the last fetch is refused 401 rather than
+   503, so Teams doesn't resend it: also a gap still to close.
 
 ## Running the tests
 

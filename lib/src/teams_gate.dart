@@ -170,6 +170,7 @@ final class TeamsSourceSpec {
     required this.botAppIds,
     required this.tenants,
     this.acknowledgement = 'Got it',
+    this.closeAcknowledgement = 'Closing…',
     this.callSettingsDialog,
   });
 
@@ -183,6 +184,10 @@ final class TeamsSourceSpec {
 
   /// What Teams shows after a card press, before the agent edits the card.
   final String acknowledgement;
+
+  /// What Teams shows after a press of "Close trajectory", until the card
+  /// is edited to say whether it closed.
+  final String closeAcknowledgement;
 
   /// The response that opens the call settings dialog, as [teamsDialog]
   /// makes it. With none, opening call settings is refused.
@@ -205,6 +210,25 @@ JsonObject teamsDialog({required String title, required JsonObject card}) =>
         },
       },
     });
+
+/// [press] taken, answered with the acknowledgement for its verb.
+TeamsActivityTaken _cardActionTaken(
+  TeamsSourceSpec spec,
+  TeamsCardAction press,
+) => TeamsActivityTaken(
+  press,
+  response: JsonObject.of({
+    'statusCode': 200,
+    'type': 'application/vnd.microsoft.activity.message',
+    'value': switch (press.verb) {
+      CardActionVerb.close => spec.closeAcknowledgement,
+      CardActionVerb.approve ||
+      CardActionVerb.notYet ||
+      CardActionVerb.edit ||
+      null => spec.acknowledgement,
+    },
+  }),
+);
 
 /// What the headers alone say about a delivery: a token the gate believes,
 /// or a refusal.
@@ -472,7 +496,8 @@ TeamsActivityTaken? _project(
         channelEventType: channelEventType,
       ),
     ),
-    ('invoke', 'adaptiveCard/action') => TeamsActivityTaken(
+    ('invoke', 'adaptiveCard/action') => _cardActionTaken(
+      spec,
       TeamsCardAction(
         conversation: conversationId,
         id: id,
@@ -497,11 +522,6 @@ TeamsActivityTaken? _project(
           null => null,
         },
       ),
-      response: JsonObject.of({
-        'statusCode': 200,
-        'type': 'application/vnd.microsoft.activity.message',
-        'value': spec.acknowledgement,
-      }),
     ),
     ('invoke', 'composeExtension/fetchTask') => switch ((
       TeamsMessageAction.parse(value()?.stringOrNull('commandId')),

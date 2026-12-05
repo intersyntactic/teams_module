@@ -68,9 +68,9 @@ final class HeadingBlock extends ReplyMarkdownBlock {
   ];
 }
 
-/// A fenced code block, drawn as Teams' CodeBlock. A client without
-/// CodeBlock, which Teams mobile is, draws the fallback: the same code in
-/// a monospace TextRun, which reads no markdown.
+/// A fenced code block, drawn as Teams' CodeBlock, which Teams desktop and
+/// iOS both draw. A client without CodeBlock draws the fallback: the same
+/// code in a monospace TextRun, which reads no markdown.
 final class FencedCodeBlock extends ReplyMarkdownBlock {
   const FencedCodeBlock(this.code, this.language);
 
