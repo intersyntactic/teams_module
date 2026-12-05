@@ -13,8 +13,8 @@ Teams ──POST (Bot Framework JWT)──▶ Teams relay ──event, with cont
                                      │  checks the token against            │  writes nodes,
                                      │  Microsoft's public keys; records    │  feeds the mission
                                      │  a projection, then responds; a card ▼
-                                     │  action gets "Got it"         Bot Connector REST
-                                     │                               (posts and edits cards)
+                                     │  press gets "Got it",         Bot Connector REST
+                                     │  a Close "Closing…"           (posts and edits cards)
 ```
 
 Four things about it are forced by Teams:
