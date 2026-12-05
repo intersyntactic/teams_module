@@ -6,7 +6,7 @@ each is also published on pub.dev, where services depend on it; earlier
 versions are tags only, pinned by git. Versions up to 0.0.20 carry a bare
 `vX.Y.Z` tag.
 
-## 0.0.34
+## 0.1.0
 
 - A "Close trajectory" press is acknowledged "Closing…" rather than
   "Got it".
