@@ -166,9 +166,11 @@ void main() {
         'verb': 'close',
         'data': {'trajectory': 'cd' * 32},
       };
-      final pressed = _event(_gate(press)) as TeamsCardAction;
+      final d = _gate(press);
+      final pressed = _event(d) as TeamsCardAction;
       expect(pressed.verb, CardActionVerb.close);
       expect(pressed.trajectory?.hex, 'cd' * 32);
+      expect(_response(d)!.asUncheckedMap()['value'], 'Closing…');
     });
 
     test('a card action with a verb our cards never send, as no verb', () {
