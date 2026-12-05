@@ -12,10 +12,16 @@ import 'package:is_web_request_vocabulary/is_web_request_vocabulary.dart'
     show
         BodyToKeep,
         BytesBody,
-        Method,
+        ChangingMethod,
+        ContentType,
         NoBody,
         ProposedRequest,
+        RedirectNotFollowedResponse,
+        RequestBody,
+        ResponseStatus,
+        SuccessfulResponse,
         TextBody,
+        UnsuccessfulResponse,
         WebResponse;
 import 'package:is_conversation_vocabulary/is_conversation_vocabulary.dart'
     show RepliesUnderWebAddress, ReplyContent, ServerAssignedMessageId;
@@ -50,12 +56,11 @@ final class TeamsReplyRequests
         footer: content.footer?.value,
         maxMessages: teamsReplyMaxMessages,
       ))
-        ProposedRequest(
+        ProposedRequest.change(
           to.prefix.origin,
-          method: Method.post,
+          method: ChangingMethod.post,
           path: path,
-          headers: const {'content-type': 'application/json; charset=utf-8'},
-          body: jsonEncode(activity),
+          body: RequestBody(jsonEncode(activity), ContentType.json),
           // The Bot Connector answers `{"id": "<the message's id>"}`.
           keep: BodyToKeep.text,
         ),
@@ -63,32 +68,35 @@ final class TeamsReplyRequests
   }
 
   @override
-  Outcome<ServerAssignedMessageId> posted(WebResponse response) {
-    final status = response.status;
-    if (status >= 400 && status < 500) {
-      return NothingRan(
-        'Teams refused the message, HTTP $status'
-        '${response.refusedBecause == null ? '' : ': ${response.refusedBecause}'}',
-      );
-    }
-    if (status < 200 || status >= 300) {
-      return StoppedPartway(
-        why: 'Teams answered HTTP $status; the message may have posted',
-        done: null,
-      );
-    }
-    final id = switch (response.body) {
-      TextBody(:final text) => _idIn(text),
-      NoBody() || BytesBody() => null,
-    };
-    return id == null
-        ? const StoppedPartway(
+  Outcome<ServerAssignedMessageId> posted(WebResponse response) =>
+      switch (response) {
+        UnsuccessfulResponse(:final status, :final refusedBecause)
+            when status.code >= 400 && status.code < 500 =>
+          NothingRan(
+            'Teams refused the message, HTTP $status'
+            '${refusedBecause == null ? '' : ': $refusedBecause'}',
+          ),
+        UnsuccessfulResponse(:final status) => _mayHavePosted(status),
+        RedirectNotFollowedResponse(:final status) => _mayHavePosted(status),
+        SuccessfulResponse(:final body) => switch (switch (body) {
+          TextBody(:final text) => _idIn(text),
+          NoBody() || BytesBody() => null,
+        }) {
+          final id? => Ran(id),
+          null => const StoppedPartway(
             why: 'Teams answered 2xx with no message id; it may have posted',
             done: null,
-          )
-        : Ran(id);
-  }
+          ),
+        },
+      };
 }
+
+/// An answer to a post that says neither that it posted nor that it didn't.
+StoppedPartway<ServerAssignedMessageId> _mayHavePosted(ResponseStatus status) =>
+    StoppedPartway(
+      why: 'Teams answered HTTP $status; the message may have posted',
+      done: null,
+    );
 
 /// The `id` of the Bot Connector's `{"id": ...}` answer, or null.
 ServerAssignedMessageId? _idIn(String body) {

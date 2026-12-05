@@ -53,7 +53,7 @@ Future<(int, List<ProposedRequest>, String)> run(
 /// The card's TextBlock texts in [request]'s message, in order.
 List<String> texts(ProposedRequest request) => [
   for (final block in JsonObject.decode(
-    request.body!,
+    request.body!.text,
   ).objects('attachments').single.object('content').objects('body'))
     block.string('text'),
 ];
@@ -84,7 +84,7 @@ void main() {
     final text = List.filled(4000, 'a line of the reply').join('\n');
     final (_, requests, _) = await run(endpointArgs, stdin: text);
     List<JsonObject> actions(ProposedRequest r) {
-      final card = JsonObject.decode(r.body!)
+      final card = JsonObject.decode(r.body!.text)
           .objects('attachments')
           .single
           .object('content');
@@ -159,7 +159,7 @@ void main() {
     expect(requests.length, greaterThan(1));
     for (final r in requests) {
       expect(
-        utf8.encode(r.body!).length,
+        utf8.encode(r.body!.text).length,
         lessThanOrEqualTo(teamsMessageByteCap),
       );
       expect(r.path.value, '${prefix}activities');
@@ -178,7 +178,7 @@ void main() {
     expect(requests, hasLength(teamsReplyMaxMessages));
     expect(texts(requests.last), contains('(reply cut off)'));
     expect(
-      utf8.encode(requests.last.body!).length,
+      utf8.encode(requests.last.body!.text).length,
       lessThanOrEqualTo(teamsMessageByteCap),
     );
   });

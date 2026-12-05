@@ -11,7 +11,7 @@ library;
 import 'dart:convert';
 
 import 'package:is_web_request_vocabulary/is_web_request_vocabulary.dart'
-    show Method, ProposedRequest;
+    show ChangingMethod, ContentType, ProposedRequest, RequestBody;
 import 'package:is_sign_in_vocabulary/is_sign_in_vocabulary.dart' show SignIn;
 import 'package:is_web_address_vocabulary/is_web_address_vocabulary.dart'
     show AddressPrefix, Origin, PathPrefix, WebPath;
@@ -22,15 +22,13 @@ import 'teams_post.dart';
 /// [TeamsPost.replyToId]. The driver's `Sent.created` is the new message's
 /// id.
 ProposedRequest teamsPostRequest(TeamsPost post, SignIn signIn) => _request(
-  Method.post,
+  ChangingMethod.post,
   post.serviceUrl,
   post.conversation,
   post.replyToId,
   post.activity,
   signIn,
 );
-
-const _headers = {'content-type': 'application/json; charset=utf-8'};
 
 /// Replaces the bot's own message [activityId] with [activity]: how a card
 /// changes after someone presses a button on it. Teams lets a bot edit only
@@ -41,7 +39,7 @@ ProposedRequest teamsUpdateRequest({
   required String activityId,
   required Map<String, Object?> activity,
   required SignIn signIn,
-}) => _request(Method.put, serviceUrl, conversation, activityId, {
+}) => _request(ChangingMethod.put, serviceUrl, conversation, activityId, {
   ...activity,
   'id': activityId,
 }, signIn);
@@ -91,7 +89,7 @@ Origin? teamsConversationOrigin(Uri serviceUrl) {
 
 /// Refuses a service URL [teamsConversationOrigin] has no site for.
 ProposedRequest _request(
-  Method method,
+  ChangingMethod method,
   Uri serviceUrl,
   String conversation,
   String? activityId,
@@ -112,12 +110,11 @@ ProposedRequest _request(
   if (path == null) {
     throw ArgumentError.value(conversation, 'conversation', 'leaves the site');
   }
-  return ProposedRequest(
+  return ProposedRequest.change(
     origin,
     method: method,
     path: path,
     signIn: signIn,
-    headers: _headers,
-    body: jsonEncode(activity),
+    body: RequestBody(jsonEncode(activity), ContentType.json),
   );
 }

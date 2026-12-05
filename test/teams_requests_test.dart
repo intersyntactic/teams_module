@@ -1,7 +1,7 @@
 import 'dart:convert';
 
 import 'package:is_web_request_vocabulary/is_web_request_vocabulary.dart'
-    show Method;
+    show ContentType, Method;
 import 'package:is_sign_in_vocabulary/is_sign_in_vocabulary.dart' show SignIn;
 import 'package:is_teams_module/is_teams_module.dart';
 import 'package:is_web_address_vocabulary/is_web_address_vocabulary.dart'
@@ -29,7 +29,8 @@ void main() {
       '/amer/v3/conversations/a%3A1personal%3Bmessageid%3D17/activities',
     );
     expect(r.signIn, bot);
-    expect(jsonDecode(r.body!), {'type': 'message', 'text': 'hi'});
+    expect(jsonDecode(r.body!.text), {'type': 'message', 'text': 'hi'});
+    expect(r.body!.contentType, ContentType.json);
   });
 
   group('the conversation origin', () {
@@ -131,7 +132,7 @@ void main() {
     );
     expect(r.method, Method.put);
     expect(r.path.value, endsWith('/activities/card-1'));
-    expect(jsonDecode(r.body!), {'type': 'message', 'id': 'card-1'});
+    expect(jsonDecode(r.body!.text), {'type': 'message', 'id': 'card-1'});
   });
 
   test('a service URL with no region path, or no trailing slash', () {

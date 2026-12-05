@@ -1,9 +1,41 @@
 # Changelog
 
-Each version is tagged `is_teams_module-vX.Y.Z` (annotated) on main.
-From 0.0.27 each is also published on pub.dev, where services depend on
-it; earlier versions are tags only, pinned by git. Versions up to 0.0.20
-carry a bare `vX.Y.Z` tag.
+Each version is tagged `is_teams_module-vX.Y.Z` (annotated) on main, or
+on its release branch when it is cut from an earlier tag. From 0.0.27
+each is also published on pub.dev, where services depend on it; earlier
+versions are tags only, pinned by git. Versions up to 0.0.20 carry a bare
+`vX.Y.Z` tag.
+
+## 0.0.34
+
+- A "Close trajectory" press is acknowledged "Closing…" rather than
+  "Got it".
+- On the web_address 0.2 line: is_airlock_api ^0.31.0,
+  is_web_request_vocabulary ^0.5.0, is_web_address_vocabulary ^0.2.0,
+  is_conversation_vocabulary ^0.5.1, is_model_vocabulary ^0.6.0,
+  is_outcome_vocabulary ^0.2.0 and is_docking_station_api ^0.20.0.
+- is_relay ^0.16.0, and a direct dependency on
+  is_relayed_event_vocabulary, which now holds `RelayedEvent`,
+  `RelayedEventSource`, `EventKey` and `encodeRelayedEvent`.
+- Requests are built with `ProposedRequest.change` and a `RequestBody`
+  of `ContentType.json`. They carry no headers of their own, so the
+  `content-type` sent is `application/json` (JSON is UTF-8 by definition)
+  rather than `application/json; charset=utf-8`.
+- `TeamsReplyRequests.posted` reads the sealed `WebResponse`: a 4xx
+  `UnsuccessfulResponse` is `NothingRan`; any other unsuccessful answer,
+  or a redirect not followed, is `StoppedPartway`; and a
+  `SuccessfulResponse` is `Ran` with the id in its body.
+
+## 0.0.33
+
+- Lock only, cut from 0.0.32 on branch release/0.0.33, for the logbook
+  0.8.0 deploy window with is_logbook_client 0.9.0 folded in: is_relay
+  0.14.2 (0.14.1 on is_logbook_client ^0.9.0), is_logbook_client 0.9.0
+  and is_logbook_format 0.2.3. The client reads the write socket's answer
+  with the format's `WriteAnswer`; the bytes don't change, and its new
+  refusal type is is_relay's to read, so no code changes. Every other
+  locked version is 0.0.32's. Not in it: what main has gained since
+  0.0.32, a Close trajectory press acknowledged "Closing…".
 
 ## 0.0.32
 
