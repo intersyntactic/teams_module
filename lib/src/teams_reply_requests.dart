@@ -62,6 +62,24 @@ final class TeamsReplyRequests
     ];
   }
 
+  /// The body that edits the last message [draw] posted for [content] in
+  /// [trajectory] to show [closeState]: the same card, drawn with the same
+  /// arguments, with its menu and note changed. Only the body: which
+  /// message it replaces is the sender's to fix, from what was posted.
+  String drawCloseEditBody(
+    TrajectoryId trajectory,
+    ReplyContent content,
+    ReplyCardCloseState closeState,
+  ) => jsonEncode(
+    drawTeamsReplyLastCard(
+      content.text.value,
+      trajectory: trajectory,
+      closeState: closeState,
+      footer: content.footer?.value,
+      maxMessages: teamsReplyMaxMessages,
+    ),
+  );
+
   @override
   Outcome<ServerAssignedMessageId> posted(WebResponse response) {
     final status = response.status;

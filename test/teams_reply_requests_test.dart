@@ -89,6 +89,46 @@ void main() {
     });
   });
 
+  group('drawCloseEditBody', () {
+    test("still offering the close, it is the post's last body, byte for "
+        'byte, cut off or not', () {
+      for (final count in [1, 3, 40]) {
+        final text = [for (var i = 0; i < count; i++) 'p$i ${'x' * 20000}']
+            .join('\n\n');
+        final c = content(text, footer: 'turn 3');
+        expect(
+          writer.drawCloseEditBody(
+            trajectory,
+            c,
+            ReplyCardCloseState.closeOffered,
+          ),
+          writer.draw(to, trajectory, c).last.body,
+          reason: '$count parts',
+        );
+      }
+    });
+
+    test('closed: the last card with its note and no menu', () {
+      final body = writer.drawCloseEditBody(
+        trajectory,
+        content('hi', footer: 'turn 3'),
+        ReplyCardCloseState.closed,
+      );
+      expect(body, contains('Trajectory closed.'));
+      expect(body, isNot(contains('"actions"')));
+    });
+
+    test("couldn't close: Retry names the trajectory it was given", () {
+      final body = writer.drawCloseEditBody(
+        trajectory,
+        content('hi'),
+        ReplyCardCloseState.couldNotClose,
+      );
+      expect(body, contains('"Retry"'));
+      expect(body, contains(trajectory.hex));
+    });
+  });
+
   group('posted', () {
     test('is Ran with the id the Bot Connector answered', () {
       final outcome = writer.posted(
