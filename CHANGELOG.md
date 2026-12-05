@@ -5,6 +5,16 @@ From 0.0.27 each is also published on pub.dev, where services depend on
 it; earlier versions are tags only, pinned by git. Versions up to 0.0.20
 carry a bare `vX.Y.Z` tag.
 
+## 0.0.32
+
+- Lock only, for the logbook 0.8.0 deploy window: is_relay 0.14.1
+  (0.14.0 on is_logbook_client ^0.8.0), is_logbook_client 0.8.0,
+  is_logbook_format 0.2.0 and is_docking_station_api 0.18.1. The
+  client's breaking change is on the read side (`LogbookReader.tip`),
+  format 0.2.0 and api 0.18.1 only stop re-exporting is_content_id, and
+  the relay only writes, so no code changes. Every other locked version
+  is 0.0.31's.
+
 ## 0.0.31
 
 - `is_relay ^0.14.0`, which locks is_logbook_client 0.6.0 (Nick's choice
