@@ -20,15 +20,12 @@ final class TeamsMessageRef {
   /// This message as a trajectory names it, built once by [of].
   final SourceMessageId source;
 
-  /// The message [message] in [conversation]; null when either is empty or
-  /// has a character outside printable ASCII (a space included), [message]
-  /// has a `|`, or `<conversation>|<message>` is longer than
-  /// [maxSourceLength].
+  /// The message [message] in [conversation]; null when either is empty,
+  /// [message] has a `|`, or [SourceMessageId.parse] refuses
+  /// `<conversation>|<message>` (anything outside printable ASCII, a space
+  /// included, or too long).
   static TeamsMessageRef? of(String conversation, String message) {
-    if (!_part.hasMatch(conversation) ||
-        !_part.hasMatch(message) ||
-        message.contains('|') ||
-        conversation.length + 1 + message.length > maxSourceLength) {
+    if (conversation.isEmpty || message.isEmpty || message.contains('|')) {
       return null;
     }
     final source = SourceMessageId.parse('$conversation|$message');
@@ -37,9 +34,6 @@ final class TeamsMessageRef {
         : TeamsMessageRef._(conversation, message, source);
   }
 
-  /// The longest `<conversation>|<message>` a [SourceMessageId] holds.
-  static const maxSourceLength = 512;
-
   /// The message [source] names, when it names a Teams message.
   static TeamsMessageRef? fromSource(SourceMessageId source) {
     final s = source.value;
@@ -47,8 +41,6 @@ final class TeamsMessageRef {
     if (bar < 0) return null;
     return of(s.substring(0, bar), s.substring(bar + 1));
   }
-
-  static final _part = RegExp(r'^[\x21-\x7e]+$');
 
   @override
   bool operator ==(Object other) =>
