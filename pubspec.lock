@@ -165,10 +165,10 @@ packages:
     dependency: "direct main"
     description:
       name: is_airlock_api
-      sha256: "8fa59931efe54502ef4775c2ea6f48db43989ebb04be417e5caeb9aa6b872002"
+      sha256: "49acab1fad0d990c07818bf7f32330ca3c58263fcc5510ddf509a88de79576ee"
       url: "https://pub.dev"
     source: hosted
-    version: "0.31.0"
+    version: "0.32.0"
   is_annotation_shapes:
     dependency: "direct main"
     description:
@@ -213,12 +213,12 @@ packages:
     dependency: transitive
     description:
       name: is_logbook_client
-      sha256: d8af2b3e72d77118bad9cc86bede1c63a24de23e78715d50c8fb5ed37baabb43
+      sha256: b8298fa64bd3f0d2e5c903a4c57ffdc2f02e1c6d9159a6b16dbbbb30ab27d7b4
       url: "https://pub.dev"
     source: hosted
-    version: "0.8.0"
+    version: "0.10.1"
   is_logbook_format:
-    dependency: "direct overridden"
+    dependency: transitive
     description:
       name: is_logbook_format
       sha256: ed6160983861d786997219eddf657ace94427b28212fd31ec2fe1604efdf1a86
@@ -269,10 +269,10 @@ packages:
     dependency: "direct main"
     description:
       name: is_relay
-      sha256: "186ad936d3e8a5d4c71f259746ffe6381970eee0e874d0c2c7f024cc3a735a4d"
+      sha256: "6cc8b52304438e27829596fffe6b1530e3b33634365bec520aa18b52909d4e3e"
       url: "https://pub.dev"
     source: hosted
-    version: "0.16.0"
+    version: "0.17.0"
   is_relayed_event_vocabulary:
     dependency: "direct main"
     description:

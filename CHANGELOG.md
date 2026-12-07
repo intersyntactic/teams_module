@@ -10,12 +10,15 @@ versions are tags only, pinned by git. Versions up to 0.0.20 carry a bare
 
 - A "Close trajectory" press is acknowledged "Closing…" rather than
   "Got it".
-- On the web_address 0.2 line: is_airlock_api ^0.31.0,
+- On the web_address 0.2 line: is_airlock_api ^0.32.0,
   is_web_request_vocabulary ^0.5.0, is_web_address_vocabulary ^0.2.0,
   is_conversation_vocabulary ^0.5.1, is_model_vocabulary ^0.6.0,
-  is_outcome_vocabulary ^0.2.0 and is_docking_station_api ^0.20.0.
-- is_relay ^0.16.0, and a direct dependency on
-  is_relayed_event_vocabulary, which now holds `RelayedEvent`,
+  is_outcome_vocabulary ^0.2.0 and is_docking_station_api ^0.21.0.
+  Of is_airlock_api the module uses only `WritesReplyRequests`, which
+  0.32's change to decisions leaves as it was.
+- is_relay ^0.17.0, on is_logbook_format ^0.3.0 and is_logbook_client
+  ^0.10.0, and a direct dependency on
+  is_relayed_event_vocabulary ^0.2.0, which now holds `RelayedEvent`,
   `RelayedEventSource`, `EventKey` and `encodeRelayedEvent`.
 - Requests are built with `ProposedRequest.change` and a `RequestBody`
   of `ContentType.json`. They carry no headers of their own, so the
