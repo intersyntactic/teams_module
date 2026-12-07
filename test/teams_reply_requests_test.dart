@@ -53,6 +53,7 @@ void main() {
         );
         expect(to.admitsAddress(r.origin, r.path), isTrue);
         expect(r.body!.text, jsonEncode(activities[i]));
+        expect(r.body!.contentType, ContentType.json);
       }
     });
 
@@ -117,8 +118,9 @@ void main() {
     });
 
     test('is StoppedPartway with nothing done when it cannot be told', () {
-      for (final response in [
+      for (final response in <WebResponse>[
         failed(502),
+        redirectNotFollowed(302),
         succeeded(200),
         succeeded(200, const TextBody('not json')),
         succeeded(200, const TextBody('{"id":""}')),
@@ -141,6 +143,16 @@ SuccessfulResponse succeeded(int code, [ResponseBody body = const NoBody()]) =>
     switch (ResponseStatus.parse(code)) {
       final SuccessfulStatus status => SuccessfulResponse(status, body: body),
       _ => throw ArgumentError.value(code, 'code', 'is not 2xx'),
+    };
+
+/// A 3xx [code] answer whose redirect the grant didn't follow.
+RedirectNotFollowedResponse redirectNotFollowed(int code) =>
+    switch (ResponseStatus.parse(code)) {
+      final RedirectStatus status => RedirectNotFollowedResponse(
+        status,
+        const RedirectNotFollowed(WhyNotFollowed.noRedirectGranted),
+      ),
+      _ => throw ArgumentError.value(code, 'code', 'is not 3xx'),
     };
 
 /// A 1xx, 4xx or 5xx [code] answer, refused for [refusedBecause].
