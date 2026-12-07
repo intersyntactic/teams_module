@@ -349,6 +349,28 @@ void main() {
       },
     );
 
+    test('is not made of a character outside printable ASCII', () {
+      for (final (c, m) in [
+        ('a:caf\u00e9', '1'),
+        ('a:1', '1\u00e9'),
+        ('a:\u202e1', '1'),
+        ('a:1', '\u001b[31m'),
+        ('a:1\u0000', '1'),
+        ('a:1\u007f', '1'),
+      ]) {
+        expect(TeamsMessageRef.of(c, m), isNull, reason: '"$c" "$m"');
+      }
+    });
+
+    test('holds a source of at most 512 characters', () {
+      const message = '1794727863400';
+      String conversationOf(int total) =>
+          'a:${'x' * (total - message.length - 3)}';
+      final longest = TeamsMessageRef.of(conversationOf(512), message)!;
+      expect(longest.source.value.length, 512);
+      expect(TeamsMessageRef.of(conversationOf(513), message), isNull);
+    });
+
     test('names an event by its conversation and id', () {
       final said = TeamsMessage(
         conversation: 'a:1',

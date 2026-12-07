@@ -9,7 +9,7 @@ import 'package:is_conversation_vocabulary/is_conversation_vocabulary.dart';
 /// and this is the one way to that string and back: split at the last `|`,
 /// so only the message id has to be free of one.
 final class TeamsMessageRef {
-  const TeamsMessageRef._(this.conversation, this.message);
+  const TeamsMessageRef._(this.conversation, this.message, this.source);
 
   /// The conversation's id.
   final String conversation;
@@ -17,14 +17,22 @@ final class TeamsMessageRef {
   /// The message's id within [conversation].
   final String message;
 
-  /// The message [message] in [conversation]; null when either is empty or
-  /// has whitespace, or [message] has a `|`.
-  static TeamsMessageRef? of(String conversation, String message) =>
-      _part.hasMatch(conversation) &&
-          _part.hasMatch(message) &&
-          !message.contains('|')
-      ? TeamsMessageRef._(conversation, message)
-      : null;
+  /// This message as a trajectory names it, built once by [of].
+  final SourceMessageId source;
+
+  /// The message [message] in [conversation]; null when either is empty,
+  /// [message] has a `|`, or [SourceMessageId.parse] refuses
+  /// `<conversation>|<message>` (anything outside printable ASCII, a space
+  /// included, or too long).
+  static TeamsMessageRef? of(String conversation, String message) {
+    if (conversation.isEmpty || message.isEmpty || message.contains('|')) {
+      return null;
+    }
+    final source = SourceMessageId.parse('$conversation|$message');
+    return source == null
+        ? null
+        : TeamsMessageRef._(conversation, message, source);
+  }
 
   /// The message [source] names, when it names a Teams message.
   static TeamsMessageRef? fromSource(SourceMessageId source) {
@@ -33,12 +41,6 @@ final class TeamsMessageRef {
     if (bar < 0) return null;
     return of(s.substring(0, bar), s.substring(bar + 1));
   }
-
-  /// This message as a trajectory names it.
-  SourceMessageId get source =>
-      SourceMessageId.parse('$conversation|$message')!;
-
-  static final _part = RegExp(r'^\S+$');
 
   @override
   bool operator ==(Object other) =>

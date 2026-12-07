@@ -52,7 +52,8 @@ void main() {
           '/amer/v3/conversations/19%3Ac1%40thread.v2/activities',
         );
         expect(to.admitsAddress(r.origin, r.path), isTrue);
-        expect(r.body, jsonEncode(activities[i]));
+        expect(r.body!.text, jsonEncode(activities[i]));
+        expect(r.body!.contentType, ContentType.json);
       }
     });
 
@@ -71,7 +72,8 @@ void main() {
       final text = [for (var i = 0; i < 3; i++) 'p$i ${'x' * 20000}']
           .join('\n\n');
       final bodies = [
-        for (final r in writer.draw(to, trajectory, content(text))) r.body!,
+        for (final r in writer.draw(to, trajectory, content(text)))
+          r.body!.text,
       ];
       expect(bodies.length, greaterThan(1));
       expect(bodies.last, contains(trajectory.hex));
@@ -85,17 +87,14 @@ void main() {
           .join('\n\n');
       final requests = writer.draw(to, trajectory, content(text));
       expect(requests, hasLength(teamsReplyMaxMessages));
-      expect(requests.last.body, contains('(reply cut off)'));
+      expect(requests.last.body!.text, contains('(reply cut off)'));
     });
   });
 
   group('posted', () {
     test('is Ran with the id the Bot Connector answered', () {
       final outcome = writer.posted(
-        const WebResponse(
-          status: 201,
-          body: TextBody('{"id":"1794969959813"}'),
-        ),
+        succeeded(201, const TextBody('{"id":"1794969959813"}')),
       );
       expect(outcome, isA<Ran<ServerAssignedMessageId>>());
       expect(
@@ -105,9 +104,7 @@ void main() {
     });
 
     test('is NothingRan for a 4xx, saying why', () {
-      final outcome = writer.posted(
-        const WebResponse(status: 403, refusedBecause: 'BotNotInConversation'),
-      );
+      final outcome = writer.posted(failed(403, 'BotNotInConversation'));
       expect(outcome, isA<NothingRan>());
       expect((outcome as NothingRan).why, contains('403'));
       expect(outcome.why, contains('BotNotInConversation'));
@@ -115,19 +112,20 @@ void main() {
 
     test('is NothingRan for a 429: throttled before anything posted, as '
         'slack_module reads it', () {
-      final outcome = writer.posted(const WebResponse(status: 429));
+      final outcome = writer.posted(failed(429));
       expect(outcome, isA<NothingRan>());
       expect((outcome as NothingRan).why, contains('429'));
     });
 
     test('is StoppedPartway with nothing done when it cannot be told', () {
-      for (final response in [
-        const WebResponse(status: 502),
-        const WebResponse(status: 200),
-        const WebResponse(status: 200, body: TextBody('not json')),
-        const WebResponse(status: 200, body: TextBody('{"id":""}')),
-        const WebResponse(status: 200, body: TextBody('{"id":7}')),
-        const WebResponse(status: 200, body: TextBody('{}')),
+      for (final response in <WebResponse>[
+        failed(502),
+        redirectNotFollowed(302),
+        succeeded(200),
+        succeeded(200, const TextBody('not json')),
+        succeeded(200, const TextBody('{"id":""}')),
+        succeeded(200, const TextBody('{"id":7}')),
+        succeeded(200, const TextBody('{}')),
       ]) {
         final outcome = writer.posted(response);
         expect(outcome, isA<StoppedPartway<ServerAssignedMessageId>>());
@@ -139,3 +137,30 @@ void main() {
     });
   });
 }
+
+/// A 2xx [code] answer carrying [body].
+SuccessfulResponse succeeded(int code, [ResponseBody body = const NoBody()]) =>
+    switch (ResponseStatus.parse(code)) {
+      final SuccessfulStatus status => SuccessfulResponse(status, body: body),
+      _ => throw ArgumentError.value(code, 'code', 'is not 2xx'),
+    };
+
+/// A 3xx [code] answer whose redirect the grant didn't follow.
+RedirectNotFollowedResponse redirectNotFollowed(int code) =>
+    switch (ResponseStatus.parse(code)) {
+      final RedirectStatus status => RedirectNotFollowedResponse(
+        status,
+        const RedirectNotFollowed(WhyNotFollowed.noRedirectGranted),
+      ),
+      _ => throw ArgumentError.value(code, 'code', 'is not 3xx'),
+    };
+
+/// A 1xx, 4xx or 5xx [code] answer, refused for [refusedBecause].
+UnsuccessfulResponse failed(int code, [String? refusedBecause]) =>
+    switch (ResponseStatus.parse(code)) {
+      final UnsuccessfulStatus status => UnsuccessfulResponse(
+        status,
+        refusedBecause: refusedBecause,
+      ),
+      _ => throw ArgumentError.value(code, 'code', 'is not 1xx, 4xx or 5xx'),
+    };

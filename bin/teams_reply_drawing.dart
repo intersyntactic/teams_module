@@ -163,12 +163,13 @@ Future<int> run(
       ),
     ))
       // As this program has always printed them: signed, keeping no body.
-      ProposedRequest(
+      ProposedRequest.change(
         r.origin,
-        method: r.method,
+        method:
+            r.method.changing ??
+            (throw StateError('a reply request is a ${r.method}')),
         path: r.path,
         signIn: signIn,
-        headers: r.headers,
         body: r.body,
         keep: BodyToKeep.none,
       ),
