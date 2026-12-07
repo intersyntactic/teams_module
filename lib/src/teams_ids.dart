@@ -9,7 +9,7 @@ import 'package:is_conversation_vocabulary/is_conversation_vocabulary.dart';
 /// and this is the one way to that string and back: split at the last `|`,
 /// so only the message id has to be free of one.
 final class TeamsMessageRef {
-  const TeamsMessageRef._(this.conversation, this.message);
+  const TeamsMessageRef._(this.conversation, this.message, this.source);
 
   /// The conversation's id.
   final String conversation;
@@ -17,14 +17,28 @@ final class TeamsMessageRef {
   /// The message's id within [conversation].
   final String message;
 
+  /// This message as a trajectory names it, built once by [of].
+  final SourceMessageId source;
+
   /// The message [message] in [conversation]; null when either is empty or
-  /// has whitespace, or [message] has a `|`.
-  static TeamsMessageRef? of(String conversation, String message) =>
-      _part.hasMatch(conversation) &&
-          _part.hasMatch(message) &&
-          !message.contains('|')
-      ? TeamsMessageRef._(conversation, message)
-      : null;
+  /// has a character outside printable ASCII (a space included), [message]
+  /// has a `|`, or `<conversation>|<message>` is longer than
+  /// [maxSourceLength].
+  static TeamsMessageRef? of(String conversation, String message) {
+    if (!_part.hasMatch(conversation) ||
+        !_part.hasMatch(message) ||
+        message.contains('|') ||
+        conversation.length + 1 + message.length > maxSourceLength) {
+      return null;
+    }
+    final source = SourceMessageId.parse('$conversation|$message');
+    return source == null
+        ? null
+        : TeamsMessageRef._(conversation, message, source);
+  }
+
+  /// The longest `<conversation>|<message>` a [SourceMessageId] holds.
+  static const maxSourceLength = 512;
 
   /// The message [source] names, when it names a Teams message.
   static TeamsMessageRef? fromSource(SourceMessageId source) {
@@ -34,11 +48,7 @@ final class TeamsMessageRef {
     return of(s.substring(0, bar), s.substring(bar + 1));
   }
 
-  /// This message as a trajectory names it.
-  SourceMessageId get source =>
-      SourceMessageId.parse('$conversation|$message')!;
-
-  static final _part = RegExp(r'^\S+$');
+  static final _part = RegExp(r'^[\x21-\x7e]+$');
 
   @override
   bool operator ==(Object other) =>
