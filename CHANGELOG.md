@@ -6,6 +6,25 @@ each is also published on pub.dev, where services depend on it; earlier
 versions are tags only, pinned by git. Versions up to 0.0.20 carry a bare
 `vX.Y.Z` tag.
 
+## 0.2.0
+
+- On the checked_json 0.6 window's set: checked_json ^0.6.0,
+  is_airlock_api ^0.37.0, is_docking_station_api ^0.24.0,
+  is_annotation_shapes ^0.8.0, is_conversation_vocabulary ^0.8.0,
+  is_model_vocabulary ^0.7.0, is_outcome_vocabulary ^0.3.0,
+  is_relay ^0.20.0, is_relayed_event_vocabulary ^0.6.0, is_shapes ^0.8.0,
+  is_web_address_vocabulary ^0.3.0 and is_web_request_vocabulary ^0.7.0,
+  locked with is_logbook_format 0.5.2.
+- A recorded call-settings press reads what was entered by position, so
+  a value that isn't text is refused as `entered{1}`, never by the
+  sender's input id.
+- A 2xx reply whose body a JSON-fields rule withheld (`BodyNotKept`) is
+  read as no message id, so `StoppedPartway`, as a body with no `id` is.
+- A malformed key in the Bot Framework key set is refused at its full
+  path (`keys[0].n`).
+- `teams-reply-drawing --reply-endpoint` refusals name the field in
+  checked_json 0.6's form.
+
 ## 0.1.0
 
 - A "Close trajectory" press is acknowledged "Closing…" rather than

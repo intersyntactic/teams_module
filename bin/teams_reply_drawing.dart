@@ -34,8 +34,7 @@ library;
 import 'dart:convert';
 import 'dart:io';
 
-import 'package:checked_json/checked_json.dart'
-    show decodeJsonRefusingDuplicateKeysAndUnsafeIntegers;
+import 'package:checked_json/checked_json.dart' show JsonValue;
 import 'package:is_conversation_vocabulary/is_conversation_vocabulary.dart'
     show RepliesUnderWebAddress, ReplyContent, ReplyText;
 import 'package:is_shapes/is_shapes.dart' show TrajectoryId;
@@ -88,10 +87,7 @@ Future<int> run(
   final AddressPrefix replyEndpoint;
   try {
     replyEndpoint = decodeAddressPrefix(
-      decodeJsonRefusingDuplicateKeysAndUnsafeIntegers(
-        options['--reply-endpoint'] ?? '',
-      ),
-      'reply endpoint',
+      JsonValue.decode(options['--reply-endpoint'] ?? ''),
     );
   } on FormatException catch (e) {
     err.writeln('teams-reply-drawing: --reply-endpoint: ${e.message}\n$usage');

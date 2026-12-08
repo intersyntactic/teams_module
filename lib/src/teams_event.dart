@@ -249,7 +249,10 @@ sealed class TeamsEvent {
         command: _command(p),
         message: p.stringOrNull('message'),
         entered: switch (p.objectOrNull('entered')) {
-          final e? => {for (final k in e.keys) k: e.string(k)},
+          final e? => {
+            for (final f in e.decodedFields((v) => v.asString()))
+              f.key: f.value,
+          },
           null => const {},
         },
       ),
