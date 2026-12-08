@@ -619,6 +619,16 @@ void main() {
       );
     });
 
+    test('a message whose id can\'t name it as a source message', () {
+      expect(
+        const TeamsEventTranslator().step(
+          TeamsEventTranslator().start,
+          recorded(fromBea('act|1')),
+        ),
+        isA<EventUnreadable<TeamsEventTranslatorState>>(),
+      );
+    });
+
     test('a message whose id can\'t make an event key', () {
       expect(
         const TeamsEventTranslator().step(

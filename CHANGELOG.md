@@ -14,8 +14,9 @@ versions are tags only, pinned by git. Versions up to 0.0.20 carry a bare
 - `TeamsEventTranslator.step` returns docking_station_api's `StepTaken`:
   `EventTranslated` for what it reads, `EventUnreadable` where it used to
   answer `NothingToAdmit` for something it couldn't read (bytes that
-  aren't a projection, an older projection, or an address, event key or
-  card reference that can't be made), so the docking station logs it
+  aren't a projection, an older projection, or an address, event key,
+  message reference or card reference that can't be made), so the
+  docking station logs it
   rather than dropping it silently, and `TranslatorBehindRelay` for a
   projection newer than it reads.
 - What has nothing to admit by design is still `NothingToAdmit`: a

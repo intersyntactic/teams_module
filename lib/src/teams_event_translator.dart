@@ -131,9 +131,11 @@ final class TeamsEventTranslator
     switch (event) {
       case TeamsMessage():
         final key = EventKey.parse('message:${event.id}');
+        // A message it can't refer to is one it can't read. Past that,
+        // teamsSaid is null for a sender with no Entra id (a person the
+        // trajectory can't name) or no words and no quote: nothing to admit.
+        if (key == null || event.ref == null) return null;
         final node = teamsSaid(event, entraOf: state.entraIdOf);
-        if (key == null) return null;
-        // No words and no quote, or no sender named: nothing said to admit.
         if (node == null) return const NothingToAdmit();
         return MessageSaid(
           addressInExternalSystem: address,
