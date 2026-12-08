@@ -292,8 +292,11 @@ sealed class TeamsEvent {
   }
 }
 
-/// The version every projection this module writes carries. A change to
-/// what a case records is a new version, read by a reader that knows it.
+/// The version every projection this module writes carries. Only a change
+/// to what the relay records bumps it; a change to how the translator reads
+/// the same bytes keeps it. A bump means a new logbook lifetime, since no
+/// translator reads an older version, and the relay deploys before the
+/// translator, which stops on a newer version rather than dropping it.
 const teamsProjectionVersion = 1;
 
 const _version = 'projection';
