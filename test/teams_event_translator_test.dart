@@ -52,9 +52,13 @@ ObjectId _recordedId(Uint8List body) => ObjectId.of(
   var state = translator.start;
   final translated = <TranslatedEvent>[];
   for (final a in activities) {
-    final (next, r) = translator.step(state, recorded(a));
-    state = next;
-    translated.add(r);
+    switch (translator.step(state, recorded(a))) {
+      case EventTranslated(state: final next, :final event):
+        state = next;
+        translated.add(event);
+      case final other:
+        fail('not translated: $other');
+    }
   }
   return (state, translated);
 }
@@ -581,26 +585,80 @@ void main() {
       ]);
       expect(translated, everyElement(isA<NothingToAdmit>()));
     });
+  });
+
+  group('is unreadable, so the station logs it, for', () {
+    StepTaken<TeamsEventTranslatorState> stepped(List<int> bytes) =>
+        const TeamsEventTranslator().step(
+          TeamsEventTranslator().start,
+          recordedBytes(bytes),
+        );
 
     test('a raw activity, which is not a projection', () {
-      const translator = TeamsEventTranslator();
-      final (state, r) = translator.step(
-        translator.start,
-        recordedBytes(utf8.encode(jsonEncode(fromBea('act-1')))),
+      expect(
+        stepped(utf8.encode(jsonEncode(fromBea('act-1')))),
+        isA<EventUnreadable<TeamsEventTranslatorState>>(),
       );
-      expect(r, isA<NothingToAdmit>());
-      expect(state, same(translator.start));
     });
 
-    test('bytes that are not an activity, with the state left as it was', () {
-      const translator = TeamsEventTranslator();
-      final (state, r) = translator.step(
-        translator.start,
-        recordedBytes(utf8.encode('not json')),
+    test('bytes that are not JSON', () {
+      expect(
+        stepped(utf8.encode('not json')),
+        isA<EventUnreadable<TeamsEventTranslatorState>>(),
       );
-      expect(r, isA<NothingToAdmit>());
-      expect(state, same(translator.start));
     });
+
+    test('a projection of an older version', () {
+      final p = jsonDecode(
+        utf8.decode(projectedBytes(fromBea('act-1'))),
+      ) as Map<String, Object?>; // cast-ok: our own projection's JSON
+      p['projection'] = teamsProjectionVersion - 1;
+      expect(
+        stepped(utf8.encode(jsonEncode(p))),
+        isA<EventUnreadable<TeamsEventTranslatorState>>(),
+      );
+    });
+
+    test('a message whose id can\'t name it as a source message', () {
+      expect(
+        const TeamsEventTranslator().step(
+          TeamsEventTranslator().start,
+          recorded(fromBea('act|1')),
+        ),
+        isA<EventUnreadable<TeamsEventTranslatorState>>(),
+      );
+    });
+
+    test('a message whose id can\'t make an event key', () {
+      expect(
+        const TeamsEventTranslator().step(
+          TeamsEventTranslator().start,
+          recorded(fromBea('a' * 601)),
+        ),
+        isA<EventUnreadable<TeamsEventTranslatorState>>(),
+      );
+    });
+  });
+
+  test('a projection of a newer version is for a newer translator', () {
+    final p = jsonDecode(
+      utf8.decode(projectedBytes(fromBea('act-1'))),
+    ) as Map<String, Object?>; // cast-ok: our own projection's JSON
+    p['projection'] = teamsProjectionVersion + 1;
+    final step = const TeamsEventTranslator().step(
+      TeamsEventTranslator().start,
+      recordedBytes(utf8.encode(jsonEncode(p))),
+    );
+    expect(
+      step,
+      isA<TranslatorBehindRelay<TeamsEventTranslatorState>>()
+          .having((s) => s.readsVersion, 'readsVersion', teamsProjectionVersion)
+          .having(
+            (s) => s.eventVersion,
+            'eventVersion',
+            teamsProjectionVersion + 1,
+          ),
+    );
   });
 
   group('the state', () {
@@ -613,11 +671,18 @@ void main() {
 
     test('is the same one back when the event teaches nothing new', () {
       final (state, _) = fold([fromBea('act-1')]);
-      final (again, _) = const TeamsEventTranslator().step(
+      final step = const TeamsEventTranslator().step(
         state,
         recorded(fromBea('act-2')),
       );
-      expect(again, same(state));
+      expect(
+        step,
+        isA<EventTranslated<TeamsEventTranslatorState>>().having(
+          (s) => s.state,
+          'state',
+          same(state),
+        ),
+      );
     });
 
     test('folded again from the start reads every event the same', () {

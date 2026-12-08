@@ -292,8 +292,10 @@ sealed class TeamsEvent {
   }
 }
 
-/// The version every projection this module writes carries. A change to
-/// what a case records is a new version, read by a reader that knows it.
+/// The version every projection this module writes carries. Only a change
+/// to what the relay records bumps it; a change to how the translator reads
+/// the same bytes keeps it. The translator reads this version alone: an
+/// older one is unreadable to it, and a newer one is for a newer translator.
 const teamsProjectionVersion = 1;
 
 const _version = 'projection';

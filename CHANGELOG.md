@@ -6,6 +6,26 @@ each is also published on pub.dev, where services depend on it; earlier
 versions are tags only, pinned by git. Versions up to 0.0.20 carry a bare
 `vX.Y.Z` tag.
 
+## 0.3.0
+
+- On the checked_json 0.6 window's final set: is_airlock_api ^0.38.0,
+  is_docking_station_api ^0.26.0, is_conversation_vocabulary ^0.9.0 and
+  is_content_id ^0.2.1.
+- `TeamsEventTranslator.step` returns docking_station_api's `StepTaken`:
+  `EventTranslated` for what it reads, `EventUnreadable` where it used to
+  answer `NothingToAdmit` for something it couldn't read (bytes that
+  aren't a projection, an older projection, or an address, event key,
+  message reference or card reference that can't be made), so the
+  docking station logs it
+  rather than dropping it silently, and `TranslatorBehindRelay` for a
+  projection newer than it reads.
+- What has nothing to admit by design is still `NothingToAdmit`: a
+  message with no words or no sender, a join of nobody it can name, a
+  Close naming no trajectory, an Edit press, and the event kinds it
+  doesn't admit yet.
+- `teamsRecordedProjectionVersion`: the projection version recorded bytes
+  name.
+
 ## 0.2.0
 
 - On the checked_json 0.6 window's set: checked_json ^0.6.0,

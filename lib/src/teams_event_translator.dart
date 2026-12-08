@@ -66,7 +66,7 @@ final class TeamsEventTranslator
   TeamsEventTranslatorState get start => TeamsEventTranslatorState.empty;
 
   @override
-  (TeamsEventTranslatorState, TranslatedEvent) step(
+  StepTaken<TeamsEventTranslatorState> step(
     TeamsEventTranslatorState state,
     RelayedEvent recorded,
   ) {
@@ -74,16 +74,30 @@ final class TeamsEventTranslator
     try {
       event = teamsRecordedEvent(recorded.bytes);
     } on FormatException {
-      // Not a projection this module writes: nothing to admit, rather than
-      // a fold that stops at it every time the docking station starts.
-      return (state, const NothingToAdmit());
+      // A newer projection is for a newer translator; anything else is a
+      // body no version of this one reads.
+      return switch (teamsRecordedProjectionVersion(recorded.bytes)) {
+        final version? =>
+          TranslatorBehindRelay.of(
+                readsVersion: teamsProjectionVersion,
+                eventVersion: version,
+              ) ??
+              const EventUnreadable(),
+        null => const EventUnreadable(),
+      };
     }
     // Learnt first, so a person quoting themselves is named even when this
     // is the first the logbook has heard from them.
     final next = state.learnt(event);
-    return (next, _read(event, next) ?? const NothingToAdmit());
+    return switch (_read(event, next)) {
+      final translated? => EventTranslated(next, translated),
+      null => const EventUnreadable(),
+    };
   }
 
+  /// What [event] is, [NothingToAdmit] where there is nothing to admit by
+  /// design, or null where a part it needs (its address, key or card) can't
+  /// be read.
   static TranslatedEvent? _read(
     TeamsEvent event,
     TeamsEventTranslatorState state,
@@ -117,8 +131,12 @@ final class TeamsEventTranslator
     switch (event) {
       case TeamsMessage():
         final key = EventKey.parse('message:${event.id}');
+        // A message it can't refer to is one it can't read. Past that,
+        // teamsSaid is null for a sender with no Entra id (a person the
+        // trajectory can't name) or no words and no quote: nothing to admit.
+        if (key == null || event.ref == null) return null;
         final node = teamsSaid(event, entraOf: state.entraIdOf);
-        if (key == null || node == null) return null;
+        if (node == null) return const NothingToAdmit();
         return MessageSaid(
           addressInExternalSystem: address,
           containingAddress: containingAddress,
@@ -134,22 +152,24 @@ final class TeamsEventTranslator
       case TeamsConversationUpdate():
         final key = EventKey.parse('conversationUpdate:${event.id}');
         if (key == null) return null;
+        // A join of nobody this translator can name is nothing to admit.
         return ActorsJoinedAddress.of(
-          addressInExternalSystem: address,
-          containingAddress: containingAddress,
-          addressedTo: addressedTo,
-          replyEndpoint: replyEndpoint,
-          from: event.actor,
-          key: key,
-          joiners: [
-            for (final user in event.added)
-              ?teamsActor(
-                event.tenant,
-                user: user,
-                entra: state.entraIdOf(user),
-              ),
-          ],
-        );
+              addressInExternalSystem: address,
+              containingAddress: containingAddress,
+              addressedTo: addressedTo,
+              replyEndpoint: replyEndpoint,
+              from: event.actor,
+              key: key,
+              joiners: [
+                for (final user in event.added)
+                  ?teamsActor(
+                    event.tenant,
+                    user: user,
+                    entra: state.entraIdOf(user),
+                  ),
+              ],
+            ) ??
+            const NothingToAdmit();
       case TeamsCardAction(:final card?, :final actor?):
         final key = EventKey.parse('invoke:${event.id}');
         final to = TeamsMessageRef.of(event.conversation, card)?.source;
@@ -181,10 +201,10 @@ final class TeamsEventTranslator
               message: to,
               trajectory: trajectory,
             ),
-            null => null,
+            null => const NothingToAdmit(),
           },
           // Edit only reopens the choice on a card.
-          CardActionVerb.edit || null => null,
+          CardActionVerb.edit || null => const NothingToAdmit(),
         };
       case TeamsCardAction() ||
           TeamsMessageUpdate() ||
@@ -192,7 +212,7 @@ final class TeamsEventTranslator
           TeamsMessageActionOpen() ||
           TeamsMessageActionSubmit() ||
           TeamsInstallationUpdate():
-        return null;
+        return const NothingToAdmit();
     }
   }
 }
