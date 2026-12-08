@@ -6,6 +6,27 @@ each is also published on pub.dev, where services depend on it; earlier
 versions are tags only, pinned by git. Versions up to 0.0.20 carry a bare
 `vX.Y.Z` tag.
 
+## 0.1.1
+
+- The gate no longer leaves part of an activity out of its event. What
+  Teams really sends now has a type, and anything else refuses the
+  activity as `activityMalformed`.
+- Projection version 2. `TeamsMention` is sealed:
+  `TeamsMentionOfAccount` (a channel account id and a name) or
+  `TeamsMentionOfSomethingElse` (a tag, a channel or a team, by its name
+  alone; a projection records it without an `id`). `InstallationAction`
+  gains `addUpgrade` and `removeUpgrade`, and
+  `TeamsInstallationUpdate.action` is required.
+- Refused as malformed, where before they were dropped silently: a
+  sender id or Entra id not in its form, a member that isn't a channel
+  account, a mention naming no id, a quoted reply without its message or
+  its author's channel account id, an attachment with no content type, a
+  card press whose verb or trajectory our cards never send, a dialog
+  value that is not text, a number or a toggle, and an install action
+  Teams doesn't send, or none.
+- 0.3.1 carries the same change on main, so both lines write projection
+  version 2.
+
 ## 0.1.0
 
 - A "Close trajectory" press is acknowledged "Closing…" rather than
