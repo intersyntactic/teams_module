@@ -125,27 +125,6 @@ void main() {
       expect(submitted.entered, {'model': 'opus', 'effort': 'high'});
     });
 
-    test('what was entered keeps each value as text, nothing nested', () {
-      final action = _messageAction('composeExtension/submitAction');
-      (action['value']! as Map<String, Object?>)['data'] = {
-        'model': 'opus',
-        'authentication': {'token': 'a-token'},
-        'choices': ['a-listed-token'],
-        'count': 3,
-        'thinking': true,
-      };
-      final submitted = _event(_gate(action)) as TeamsMessageActionSubmit;
-      expect(submitted.entered, {
-        'model': 'opus',
-        'count': '3',
-        'thinking': 'true',
-      });
-      expect(
-        jsonEncode(submitted.projection().asUncheckedMap()),
-        isNot(contains('a-token')),
-      );
-    });
-
     test('a card action, responded to with the acknowledgement', () {
       final d = _gate(cardAction());
       expect(_response(d)!.asUncheckedMap(), {
@@ -171,12 +150,6 @@ void main() {
       expect(pressed.verb, CardActionVerb.close);
       expect(pressed.trajectory?.hex, 'cd' * 32);
       expect(_response(d)!.asUncheckedMap()['value'], 'Closing…');
-    });
-
-    test('a card action with a verb our cards never send, as no verb', () {
-      final press = cardAction();
-      (press['value']! as Map<String, Object?>)['action'] = {'verb': 'other'};
-      expect((_event(_gate(press)) as TeamsCardAction).verb, isNull);
     });
 
     test('an audience given as a list', () {
@@ -271,6 +244,20 @@ void main() {
       expect(changed.removed, isEmpty);
     });
 
+    test('an upgrade, as one of the install actions', () {
+      for (final (sent, action) in [
+        ('add-upgrade', InstallationAction.addUpgrade),
+        ('remove-upgrade', InstallationAction.removeUpgrade),
+        ('remove', InstallationAction.remove),
+      ]) {
+        final d = _gate(
+          {...message(), 'type': 'installationUpdate', 'action': sent}
+            ..remove('text'),
+        );
+        expect((_event(d) as TeamsInstallationUpdate).action, action);
+      }
+    });
+
     // An edit, a delete and its undo all carry the message's id.
     test('a message, its edit, its delete and the undo', () {
       for (final (type, eventType, at) in [
@@ -315,20 +302,26 @@ void main() {
         _event(_gate({...message(), 'entities': entities})) as TeamsMessage;
 
     test('who it mentions, and the name Teams showed', () {
-      final m = carrying([mention, quoted]).mentions.single;
+      final m =
+          carrying([mention, quoted]).mentions.single as TeamsMentionOfAccount;
       expect(m.id, TeamsUserId.parse('28:app-id'));
       expect(m.name, 'CAM');
     });
 
-    test('a mention naming no channel account, as none', () {
+    test('a mention of a tag or a channel, by its name alone', () {
+      final said = carrying([
+        {
+          'type': 'mention',
+          'mentioned': {'id': 'tag:everyone', 'name': 'Everyone'},
+        },
+        mention,
+      ]);
+      expect(said.mentions.first, isA<TeamsMentionOfSomethingElse>());
+      expect(said.mentions.first.name, 'Everyone');
+      expect(said.mentions.last, isA<TeamsMentionOfAccount>());
       expect(
-        carrying([
-          {
-            'type': 'mention',
-            'mentioned': {'id': 'tag:everyone', 'name': 'Everyone'},
-          },
-        ]).mentions,
-        isEmpty,
+        jsonEncode(said.projection().asUncheckedMap()),
+        isNot(contains('tag:everyone')),
       );
     });
 
@@ -344,14 +337,12 @@ void main() {
       expect(carrying([mention]).quote, isNull);
     });
 
-    test('a quote only with both the message and its author', () {
+    test("a quote without its author's name", () {
       Map<String, Object?> without(String key) => {
         'type': 'quotedReply',
         'quotedReply': {...(quoted['quotedReply']! as Map<String, Object?>)}
           ..remove(key),
       };
-      expect(carrying([without('messageId')]).quote, isNull);
-      expect(carrying([without('senderId')]).quote, isNull);
       expect(carrying([without('senderName')]).quote!.senderName, isNull);
     });
 
@@ -376,7 +367,6 @@ void main() {
             },
             {'contentType': 'text/html', 'content': '<p>hi</p>'},
             {'contentType': 'x', 'contentUrl': 'not a url'},
-            {'name': 'no type'},
           ],
         }),
       ) as TeamsMessage;
@@ -674,6 +664,131 @@ void main() {
         _gate(message()..remove('conversation')),
         TeamsRefusal.activityMalformed,
       );
+    });
+
+    // Microsoft's format and our own cards never send these, so nothing
+    // real is lost, and nothing sent is ever left out of an event.
+    group('an activity with a part not in its form:', () {
+      void malformed(Map<String, Object?> activity) =>
+          refused(_gate(activity), TeamsRefusal.activityMalformed);
+      Map<String, Object?> pressing(Map<String, Object?> action) =>
+          cardAction()..['value'] = {'action': action};
+
+      test('a sender whose ids are not in their form', () {
+        malformed({
+          ...message(),
+          'from': {'id': 'ada'},
+        });
+        malformed({
+          ...message(),
+          'from': {'id': '29:1ada', 'aadObjectId': 'not-a-guid'},
+        });
+      });
+
+      test('a member who is not a channel account', () {
+        malformed(
+          {
+            ...message(),
+            'type': 'conversationUpdate',
+            'membersAdded': [
+              {'id': '28:$appId'},
+              {'id': 'not an account'},
+            ],
+          }..remove('text'),
+        );
+      });
+
+      test('a mention that names no id', () {
+        malformed({
+          ...message(),
+          'entities': [
+            {'type': 'mention'},
+          ],
+        });
+        malformed({
+          ...message(),
+          'entities': [
+            {
+              'type': 'mention',
+              'mentioned': {'name': 'Everyone'},
+            },
+          ],
+        });
+      });
+
+      test('a quoted reply without its message or its author', () {
+        for (final quotedReply in [
+          {'senderId': '29:1bea'},
+          {'messageId': '1794611050347'},
+          {'messageId': '1794611050347', 'senderId': 'bea'},
+        ]) {
+          malformed({
+            ...message(),
+            'entities': [
+              {'type': 'quotedReply', 'quotedReply': quotedReply},
+            ],
+          });
+        }
+        malformed({
+          ...message(),
+          'entities': [
+            {'type': 'quotedReply'},
+          ],
+        });
+      });
+
+      test('an attachment with no content type', () {
+        malformed({
+          ...message(),
+          'attachments': [
+            {'contentType': 'image/*'},
+            {'name': 'no type'},
+          ],
+        });
+      });
+
+      test('a card press with a verb or trajectory our cards never send', () {
+        malformed(pressing({'type': 'Action.Execute', 'verb': 'launch'}));
+        malformed(
+          pressing({
+            'type': 'Action.Execute',
+            'verb': 'close',
+            'data': {'trajectory': 'not hex'},
+          }),
+        );
+        for (final trajectory in ['CD' * 32, 'cd' * 31]) {
+          malformed(
+            pressing({
+              'type': 'Action.Execute',
+              'verb': 'close',
+              'data': {'trajectory': trajectory},
+            }),
+          );
+        }
+      });
+
+      test('a dialog value that no input submits', () {
+        for (final nested in [
+          {'token': 'a-token'},
+          ['a-listed-token'],
+          null,
+        ]) {
+          final action = _messageAction('composeExtension/submitAction');
+          (action['value']! as Map<String, Object?>)['data'] = {
+            'model': 'opus',
+            'authentication': nested,
+          };
+          malformed(action);
+        }
+      });
+
+      test('an install action Teams does not send, or none', () {
+        malformed(
+          {...message(), 'type': 'installationUpdate', 'action': 'upgrade'}
+            ..remove('text'),
+        );
+        malformed({...message(), 'type': 'installationUpdate'}..remove('text'));
+      });
     });
   });
 

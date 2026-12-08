@@ -41,7 +41,11 @@ List<TeamsEvent> _everyCase() {
       channel: common.channel,
       team: common.team,
       text: '<at>CAM</at> look',
-      mentions: [TeamsMention(id: _user('28:app-id')!, name: 'CAM')],
+      mentions: [
+        TeamsMentionOfAccount(id: _user('28:app-id')!, name: 'CAM'),
+        TeamsMentionOfSomethingElse(name: 'Everyone'),
+        TeamsMentionOfSomethingElse(),
+      ],
       quote: TeamsQuote(
         messageId: '1794611050347',
         senderId: _user('29:1bea')!,
@@ -63,7 +67,7 @@ List<TeamsEvent> _everyCase() {
       bot: _bot,
       tenant: common.tenant,
       text: 'now',
-      mentions: [TeamsMention(id: _user('29:1bea')!)],
+      mentions: [TeamsMentionOfAccount(id: _user('29:1bea')!)],
       channelEventType: 'editMessage',
     ),
     TeamsMessageDelete(
@@ -113,7 +117,7 @@ List<TeamsEvent> _everyCase() {
       id: common.id,
       serviceUrl: _url,
       bot: _bot,
-      action: InstallationAction.add,
+      action: InstallationAction.addUpgrade,
     ),
   ];
 }
@@ -185,8 +189,12 @@ void main() {
           expect(() => TeamsEvent.fromProjection(p), throwsFormatException);
 
       test('is of another version, or none', () {
-        refused(_messageWith((p) => p['projection'] = 2));
-        refused(_messageWith((p) => p['projection'] = '1'));
+        refused(
+          _messageWith((p) => p['projection'] = teamsProjectionVersion + 1),
+        );
+        refused(
+          _messageWith((p) => p['projection'] = '$teamsProjectionVersion'),
+        );
         refused(_messageWith((p) => p.remove('projection')));
       });
 
@@ -238,6 +246,27 @@ void main() {
             ],
           ),
         );
+      });
+
+      test('is an install with an action it does not know, or none', () {
+        JsonObject installWith(void Function(Map<String, Object?> p) change) {
+          final p = Map<String, Object?>.of(
+            jsonDecode(
+              _written(
+                _everyCase().whereType<TeamsInstallationUpdate>().single,
+              ),
+            ) as Map<String, Object?>,
+          );
+          change(p);
+          return JsonObject.of(p);
+        }
+
+        expect(
+          TeamsEvent.fromProjection(installWith((_) {})),
+          isA<TeamsInstallationUpdate>(),
+        );
+        refused(installWith((p) => p['action'] = 'upgrade'));
+        refused(installWith((p) => p.remove('action')));
       });
 
       test('holds an entered value that is not text, naming it by position '

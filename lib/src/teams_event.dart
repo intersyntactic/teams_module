@@ -283,10 +283,10 @@ sealed class TeamsEvent {
         fromAadObjectId: fromAadObjectId,
         channel: channel,
         team: team,
-        action: switch (p.stringOrNull('action')) {
-          final a? => _required(InstallationAction.parse(a), 'action'),
-          null => null,
-        },
+        action: _required(
+          InstallationAction.parse(p.string('action')),
+          'action',
+        ),
       ),
     };
   }
@@ -296,7 +296,7 @@ sealed class TeamsEvent {
 /// to what the relay records bumps it; a change to how the translator reads
 /// the same bytes keeps it. The translator reads this version alone: an
 /// older one is unreadable to it, and a newer one is for a newer translator.
-const teamsProjectionVersion = 1;
+const teamsProjectionVersion = 2;
 
 const _version = 'projection';
 const _kindKey = 'kind';
@@ -436,25 +436,49 @@ final class TeamsQuote {
   };
 }
 
-/// Someone @-mentioned in a message: who, and the name Teams showed.
-final class TeamsMention {
-  const TeamsMention({required this.id, this.name});
+/// An @-mention in a message, with the name Teams showed.
+sealed class TeamsMention {
+  const TeamsMention({this.name});
 
+  /// A mention with an `id` is of an account; one without is of something
+  /// else.
   factory TeamsMention._fromProjection(JsonObject m) {
     _onlyKeys(m, const {'id', 'name'}, 'mention');
-    return TeamsMention(
-      id: _required(TeamsUserId.parse(m.string('id')), 'mention id'),
-      name: m.stringOrNull('name'),
-    );
+    final name = m.stringOrNull('name');
+    return switch (m.stringOrNull('id')) {
+      final id? => TeamsMentionOfAccount(
+        id: _required(TeamsUserId.parse(id), 'mention id'),
+        name: name,
+      ),
+      null => TeamsMentionOfSomethingElse(name: name),
+    };
   }
-
-  /// Their channel account id: `28:<app id>` for a bot, `29:…` for a person.
-  final TeamsUserId id;
 
   /// The name the mention showed.
   final String? name;
 
+  Map<String, Object?> get _projection;
+}
+
+/// A mention of a person or a bot.
+final class TeamsMentionOfAccount extends TeamsMention {
+  const TeamsMentionOfAccount({required this.id, super.name});
+
+  /// Their channel account id: `28:<app id>` for a bot, `29:…` for a person.
+  final TeamsUserId id;
+
+  @override
   Map<String, Object?> get _projection => {'id': id.value, 'name': ?name};
+}
+
+/// A mention of something that isn't an account, such as a tag, a channel
+/// or a team. Only its name is kept: what its id looks like hasn't been
+/// measured.
+final class TeamsMentionOfSomethingElse extends TeamsMention {
+  const TeamsMentionOfSomethingElse({super.name});
+
+  @override
+  Map<String, Object?> get _projection => {'name': ?name};
 }
 
 /// That a message carried a file or card: its type and name, and nothing
@@ -623,7 +647,7 @@ final class TeamsCardAction extends TeamsEvent {
   /// The card's own activity id.
   final String? card;
 
-  /// The action's verb; null for one our cards don't send.
+  /// The action's verb; null when the press sent none.
   final CardActionVerb? verb;
 
   /// The trajectory a reply's Close names in its data, when it names one.
@@ -753,8 +777,7 @@ final class TeamsMessageActionSubmit extends TeamsEvent {
   final String? message;
 
   /// What was entered, by input id, each as text: a number or a toggle as
-  /// the text it would show. A nested value is not an input's, so it is
-  /// left out.
+  /// the text it would show.
   final Map<String, String> entered;
 
   /// The message whose menu it was opened from, by where it was said.
@@ -823,23 +846,25 @@ final class TeamsInstallationUpdate extends TeamsEvent {
     required super.bot,
     super.channel,
     super.team,
-    this.action,
+    required this.action,
   });
 
-  /// Installed or removed; null for an action Teams named otherwise.
-  final InstallationAction? action;
+  final InstallationAction action;
 
   @override
   _Kind get _kind => _Kind.installationUpdate;
 
   @override
-  Map<String, Object?> get _own => {'action': action?.asSent};
+  Map<String, Object?> get _own => {'action': action.asSent};
 }
 
-/// What an `installationUpdate` says happened to the app.
+/// What an `installationUpdate` says happened to the app: each action the
+/// Bot Framework SDK's own handler dispatches.
 enum InstallationAction {
   add('add'),
-  remove('remove');
+  addUpgrade('add-upgrade'),
+  remove('remove'),
+  removeUpgrade('remove-upgrade');
 
   const InstallationAction(this.asSent);
 
