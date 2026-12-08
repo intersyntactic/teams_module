@@ -413,6 +413,9 @@ String? _tenant(JsonObject a, JsonObject conversation) =>
 /// its kind is answered with. Null for an activity of no recorded kind:
 /// the one place an activity type or invoke name is read, so a kind is
 /// recorded only by a case written here on purpose.
+///
+/// Every part read is read whole into its type, or the activity is refused
+/// as malformed: nothing sent is left out of the event.
 TeamsActivityTaken? _project(
   TeamsSourceSpec spec,
   JsonObject a,
@@ -426,13 +429,13 @@ TeamsActivityTaken? _project(
   final conversationType = conversation.stringOrNull('conversationType');
   final timestamp = a.stringOrNull('timestamp');
   // Each id is read into its type here, where it enters, and nowhere after.
-  // One not in its proper form is read as absent: a sender Teams names
-  // wrongly is no one, rather than someone made up.
-  TeamsUserId? user(String? s) => s == null ? null : TeamsUserId.parse(s);
   final from = a.objectOrNull('from');
-  final fromId = user(from?.stringOrNull('id'));
+  final fromId = switch (from?.stringOrNull('id')) {
+    final s? => _formed(TeamsUserId.parse(s)),
+    null => null,
+  };
   final fromAadObjectId = switch (from?.stringOrNull('aadObjectId')) {
-    final s? => EntraObjectId.parse(s),
+    final s? => _formed(EntraObjectId.parse(s)),
     null => null,
   };
   final text = a.stringOrNull('text');
@@ -444,52 +447,142 @@ TeamsActivityTaken? _project(
   // Read only by the invokes, whose value is an object; any other
   // activity may carry a value of any type, and it is never read.
   JsonObject? value() => a.objectOrNull('value');
-  List<TeamsUserId> ids(String k) => [
+  List<TeamsUserId> members(String k) => [
     for (final m in a.objectsOrNull(k) ?? const <JsonObject>[])
-      ?user(m.string('id')),
+      _formed(TeamsUserId.parse(m.string('id'))),
   ];
+
+  TeamsActivityTaken message() => TeamsActivityTaken(
+    TeamsMessage(
+      conversation: conversationId,
+      id: id,
+      serviceUrl: serviceUrl,
+      tenant: tenant,
+      conversationType: conversationType,
+      timestamp: timestamp,
+      from: fromId,
+      fromAadObjectId: fromAadObjectId,
+      bot: bot,
+      channel: channel,
+      team: team,
+      text: text,
+      mentions: _mentions(entities),
+      quote: _quote(entities),
+      replyTo: a.stringOrNull('replyToId'),
+      attachments: _attachments(a),
+    ),
+  );
+
+  TeamsActivityTaken messageUpdate() => TeamsActivityTaken(
+    TeamsMessageUpdate(
+      conversation: conversationId,
+      id: id,
+      serviceUrl: serviceUrl,
+      tenant: tenant,
+      conversationType: conversationType,
+      timestamp: timestamp,
+      from: fromId,
+      fromAadObjectId: fromAadObjectId,
+      bot: bot,
+      channel: channel,
+      team: team,
+      text: text,
+      mentions: _mentions(entities),
+      channelEventType: channelEventType,
+    ),
+  );
+
+  TeamsActivityTaken messageActionSubmit(TeamsMessageAction command) =>
+      TeamsActivityTaken(
+        TeamsMessageActionSubmit(
+          conversation: conversationId,
+          id: id,
+          serviceUrl: serviceUrl,
+          tenant: tenant,
+          conversationType: conversationType,
+          timestamp: timestamp,
+          from: fromId,
+          fromAadObjectId: fromAadObjectId,
+          bot: bot,
+          channel: channel,
+          team: team,
+          command: command,
+          message: _messageActedOn(value()),
+          entered: _entered(value()?.objectOrNull('data')),
+        ),
+      );
+
+  TeamsActivityTaken conversationUpdate() => TeamsActivityTaken(
+    TeamsConversationUpdate(
+      conversation: conversationId,
+      id: id,
+      serviceUrl: serviceUrl,
+      tenant: tenant,
+      conversationType: conversationType,
+      timestamp: timestamp,
+      from: fromId,
+      fromAadObjectId: fromAadObjectId,
+      bot: bot,
+      channel: channel,
+      team: team,
+      added: members('membersAdded'),
+      removed: members('membersRemoved'),
+    ),
+  );
+
+  // Only our own cards send a verb and a trajectory, so one that isn't
+  // ours is malformed.
+  TeamsCardAction cardAction() {
+    final action = value()?.objectOrNull('action');
+    return TeamsCardAction(
+      conversation: conversationId,
+      id: id,
+      serviceUrl: serviceUrl,
+      tenant: tenant,
+      conversationType: conversationType,
+      timestamp: timestamp,
+      from: fromId,
+      fromAadObjectId: fromAadObjectId,
+      bot: bot,
+      channel: channel,
+      team: team,
+      card: a.stringOrNull('replyToId'),
+      verb: switch (action?.stringOrNull('verb')) {
+        final v? => _formed(CardActionVerb.parse(v)),
+        null => null,
+      },
+      trajectory: switch (action
+          ?.objectOrNull('data')
+          ?.stringOrNull('trajectory')) {
+        final t? => _formed(TrajectoryId.parse(t)),
+        null => null,
+      },
+    );
+  }
+
+  TeamsActivityTaken installationUpdate() => TeamsActivityTaken(
+    TeamsInstallationUpdate(
+      conversation: conversationId,
+      id: id,
+      serviceUrl: serviceUrl,
+      tenant: tenant,
+      conversationType: conversationType,
+      timestamp: timestamp,
+      from: fromId,
+      fromAadObjectId: fromAadObjectId,
+      bot: bot,
+      channel: channel,
+      team: team,
+      action: _formed(InstallationAction.parse(a.string('action'))),
+    ),
+  );
+
   final type = a.string('type');
   final name = a.stringOrNull('name');
   // wire-ok: the activity type and invoke name, read here into TeamsEvent.
   return switch ((type, name)) {
-    ('message', _) => TeamsActivityTaken(
-      TeamsMessage(
-        conversation: conversationId,
-        id: id,
-        serviceUrl: serviceUrl,
-        tenant: tenant,
-        conversationType: conversationType,
-        timestamp: timestamp,
-        from: fromId,
-        fromAadObjectId: fromAadObjectId,
-        bot: bot,
-        channel: channel,
-        team: team,
-        text: text,
-        mentions: _mentions(entities),
-        quote: _quote(entities),
-        replyTo: a.stringOrNull('replyToId'),
-        attachments: _attachments(a),
-      ),
-    ),
-    ('messageUpdate', _) => TeamsActivityTaken(
-      TeamsMessageUpdate(
-        conversation: conversationId,
-        id: id,
-        serviceUrl: serviceUrl,
-        tenant: tenant,
-        conversationType: conversationType,
-        timestamp: timestamp,
-        from: fromId,
-        fromAadObjectId: fromAadObjectId,
-        bot: bot,
-        channel: channel,
-        team: team,
-        text: text,
-        mentions: _mentions(entities),
-        channelEventType: channelEventType,
-      ),
-    ),
+    ('message', _) => message(),
+    ('messageUpdate', _) => messageUpdate(),
     ('messageDelete', _) => TeamsActivityTaken(
       TeamsMessageDelete(
         conversation: conversationId,
@@ -506,33 +599,7 @@ TeamsActivityTaken? _project(
         channelEventType: channelEventType,
       ),
     ),
-    ('invoke', 'adaptiveCard/action') => _cardActionTaken(
-      spec,
-      TeamsCardAction(
-        conversation: conversationId,
-        id: id,
-        serviceUrl: serviceUrl,
-        tenant: tenant,
-        conversationType: conversationType,
-        timestamp: timestamp,
-        from: fromId,
-        fromAadObjectId: fromAadObjectId,
-        bot: bot,
-        channel: channel,
-        team: team,
-        card: a.stringOrNull('replyToId'),
-        verb: CardActionVerb.parse(
-          value()?.objectOrNull('action')?.stringOrNull('verb'),
-        ),
-        trajectory: switch (value()
-            ?.objectOrNull('action')
-            ?.objectOrNull('data')
-            ?.stringOrNull('trajectory')) {
-          final hex? => TrajectoryId.parse(hex),
-          null => null,
-        },
-      ),
-    ),
+    ('invoke', 'adaptiveCard/action') => _cardActionTaken(spec, cardAction()),
     ('invoke', 'composeExtension/fetchTask') => switch ((
       TeamsMessageAction.parse(value()?.stringOrNull('commandId')),
       spec.callSettingsDialog,
@@ -559,78 +626,31 @@ TeamsActivityTaken? _project(
     },
     ('invoke', 'composeExtension/submitAction') =>
       switch (TeamsMessageAction.parse(value()?.stringOrNull('commandId'))) {
-        final command? => TeamsActivityTaken(
-          TeamsMessageActionSubmit(
-            conversation: conversationId,
-            id: id,
-            serviceUrl: serviceUrl,
-            tenant: tenant,
-            conversationType: conversationType,
-            timestamp: timestamp,
-            from: fromId,
-            fromAadObjectId: fromAadObjectId,
-            bot: bot,
-            channel: channel,
-            team: team,
-            command: command,
-            message: _messageActedOn(value()),
-            entered: _entered(value()?.objectOrNull('data')),
-          ),
-        ),
+        final command? => messageActionSubmit(command),
         null => null,
       },
-    ('conversationUpdate', _) => TeamsActivityTaken(
-      TeamsConversationUpdate(
-        conversation: conversationId,
-        id: id,
-        serviceUrl: serviceUrl,
-        tenant: tenant,
-        conversationType: conversationType,
-        timestamp: timestamp,
-        from: fromId,
-        fromAadObjectId: fromAadObjectId,
-        bot: bot,
-        channel: channel,
-        team: team,
-        added: ids('membersAdded'),
-        removed: ids('membersRemoved'),
-      ),
-    ),
-    ('installationUpdate', _) => TeamsActivityTaken(
-      TeamsInstallationUpdate(
-        conversation: conversationId,
-        id: id,
-        serviceUrl: serviceUrl,
-        tenant: tenant,
-        conversationType: conversationType,
-        timestamp: timestamp,
-        from: fromId,
-        fromAadObjectId: fromAadObjectId,
-        bot: bot,
-        channel: channel,
-        team: team,
-        action: InstallationAction.parse(a.stringOrNull('action')),
-      ),
-    ),
+    ('conversationUpdate', _) => conversationUpdate(),
+    ('installationUpdate', _) => installationUpdate(),
     _ => null,
   };
 }
 
-/// What a dialog's inputs held, by input id, each as text: a number or a
-/// toggle is kept as the text it would show. A nested object or list is
-/// not an input's value, so it is left out.
-Map<String, String> _entered(JsonObject? data) => {
-  if (data != null)
-    for (final k in data.keys) k: ?_asText(data.raw(k)),
-};
+/// [read], a part of the activity read into its type; a [FormatException]
+/// when it is null, so a part not in its form refuses the activity.
+T _formed<T extends Object>(T? read) =>
+    read ?? (throw const FormatException('a part is not in its form'));
 
-/// [value] as the text an input would show, or null for one that no input
-/// submits.
-String? _asText(Object? value) => switch (value) {
-  final String s => s,
-  final num n => '$n',
-  final bool b => '$b',
-  _ => null,
+/// What a dialog's inputs held, by input id, each as text: a number or a
+/// toggle is kept as the text it would show. No input submits a nested
+/// object or list, so one is malformed.
+Map<String, String> _entered(JsonObject? data) => {
+  for (final k in data?.keys ?? const <String>[])
+    k: _formed(switch (data?.raw(k)) {
+      final String s => s,
+      final num n => '$n',
+      final bool b => '$b',
+      _ => null,
+    }),
 };
 
 /// The id of the message a message action was opened on.
@@ -641,48 +661,45 @@ String? _messageActedOn(JsonObject? value) =>
 const _mentionEntity = 'mention';
 const _quotedReplyEntity = 'quotedReply';
 
-/// The people and bots @-mentioned: each `mention` entity whose `mentioned`
-/// names a channel account.
+/// Each `mention` entity: of an account when its `mentioned` id is a
+/// channel account id, and of something else, such as a tag or a channel,
+/// when it isn't. One that names no id at all is malformed.
 List<TeamsMention> _mentions(List<JsonObject> entities) => [
   for (final e in entities)
     if (e.stringOrNull('type') == _mentionEntity)
-      if (e.objectOrNull('mentioned') case final m?)
-        if (TeamsUserId.parse(m.stringOrNull('id') ?? '') case final id?)
-          TeamsMention(id: id, name: m.stringOrNull('name')),
+      _mention(e.object('mentioned')),
 ];
 
-/// What a Reply quotes: the first `quotedReply` entity that names both a
-/// message and its author. That is how a free-text reply in a chat names
-/// the node it is about.
-TeamsQuote? _quote(List<JsonObject> entities) {
-  for (final e in entities) {
-    if (e.stringOrNull('type') != _quotedReplyEntity) continue;
-    final q = e.objectOrNull('quotedReply');
-    final messageId = q?.stringOrNull('messageId');
-    final senderId = switch (q?.stringOrNull('senderId')) {
-      final s? => TeamsUserId.parse(s),
-      null => null,
+TeamsMention _mention(JsonObject m) =>
+    switch (TeamsUserId.parse(m.string('id'))) {
+      final id? => TeamsMentionOfAccount(id: id, name: m.stringOrNull('name')),
+      null => TeamsMentionOfSomethingElse(name: m.stringOrNull('name')),
     };
-    if (q == null || messageId == null || senderId == null) continue;
-    return TeamsQuote(
-      messageId: messageId,
-      senderId: senderId,
-      senderName: q.stringOrNull('senderName'),
-      preview: q.stringOrNull('preview'),
-    );
-  }
-  return null;
-}
+
+/// What a Reply quotes: the first `quotedReply` entity. That is how a
+/// free-text reply in a chat names the node it is about. Each must name
+/// both a message and its author.
+TeamsQuote? _quote(List<JsonObject> entities) => [
+  for (final e in entities)
+    if (e.stringOrNull('type') == _quotedReplyEntity)
+      _quoted(e.object('quotedReply')),
+].firstOrNull;
+
+TeamsQuote _quoted(JsonObject q) => TeamsQuote(
+  messageId: q.string('messageId'),
+  senderId: _formed(TeamsUserId.parse(q.string('senderId'))),
+  senderName: q.stringOrNull('senderName'),
+  preview: q.stringOrNull('preview'),
+);
 
 /// What a message carried: each attachment's type and name. Its address,
 /// its content and any `downloadUrl` inside it are never read.
 List<TeamsAttachmentReference> _attachments(JsonObject a) => [
   for (final at in a.objectsOrNull('attachments') ?? const <JsonObject>[])
-    if (at.stringOrNull('contentType') case final contentType?)
-      TeamsAttachmentReference(
-        contentType: contentType,
-        name: at.stringOrNull('name'),
-      ),
+    TeamsAttachmentReference(
+      contentType: at.string('contentType'),
+      name: at.stringOrNull('name'),
+    ),
 ];
 
 sealed class _Check {}

@@ -501,14 +501,9 @@ void main() {
       );
     });
 
-    test('of Close naming no trajectory, or not one in lower-case hex, is '
-        'nothing to admit', () {
-      for (final press in [
-        closePressed(),
-        pressed('close'),
-        closePressed(trajectory: trajectoryHex.toUpperCase()),
-        closePressed(trajectory: 'c1' * 31),
-      ]) {
+    // One naming a trajectory not in lower-case hex is refused at the gate.
+    test('of Close naming no trajectory is nothing to admit', () {
+      for (final press in [closePressed(), pressed('close')]) {
         final (_, [r]) = fold([press]);
         expect(r, isA<NothingToAdmit>(), reason: '$press');
       }
