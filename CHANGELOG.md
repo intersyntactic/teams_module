@@ -6,6 +6,11 @@ each is also published on pub.dev, where services depend on it; earlier
 versions are tags only, pinned by git. Versions up to 0.0.20 carry a bare
 `vX.Y.Z` tag.
 
+## 0.1.2
+
+- Locked with is_logbook_format 0.5.2, the dispatch cutover's pin (was
+  0.5.0). Nothing else moves, and no code changes.
+
 ## 0.1.1
 
 - The gate no longer leaves part of an activity out of its event. What
