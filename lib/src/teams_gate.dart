@@ -337,6 +337,16 @@ TeamsGateDecision teamsGateBody({
 TeamsEvent teamsRecordedEvent(List<int> bytes) =>
     TeamsEvent.fromProjection(JsonObject.decode(utf8.decode(bytes)));
 
+/// The projection version recorded [bytes] name, or null when they are not
+/// a JSON object naming a whole-number version.
+int? teamsRecordedProjectionVersion(List<int> bytes) {
+  try {
+    return JsonObject.decode(utf8.decode(bytes)).integerOrNull('projection');
+  } on FormatException {
+    return null;
+  }
+}
+
 TeamsGateDecision _decide(
   TeamsSourceSpec spec,
   JsonObject a,
