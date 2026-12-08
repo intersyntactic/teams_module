@@ -240,6 +240,31 @@ void main() {
         );
       });
 
+      test('holds an entered value that is not text, naming it by position '
+          'and never by its key', () {
+        final submit = TeamsEvent.fromProjection(
+          JsonObject.decode(
+            _written(_everyCase().whereType<TeamsMessageActionSubmit>().last),
+          ),
+        );
+        final p = Map<String, Object?>.of(
+          jsonDecode(_written(submit)) as Map<String, Object?>,
+        );
+        p['entered'] = {'model': 'opus', 'secret-key-name': 42};
+        expect(
+          () => TeamsEvent.fromProjection(JsonObject.of(p)),
+          throwsA(
+            isA<JsonFieldException>()
+                .having((e) => '${e.path}', 'path', 'entered{1}')
+                .having(
+                  (e) => e.message,
+                  'message',
+                  isNot(contains('secret-key-name')),
+                ),
+          ),
+        );
+      });
+
       test('is a raw activity', () {
         refused(
           JsonObject.of({

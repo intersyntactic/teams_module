@@ -59,8 +59,10 @@ BigInt _unsigned(JsonObject k, String name) {
   try {
     bytes = base64Url.decode(base64Url.normalize(k.string(name)));
   } on FormatException {
-    throw JsonFieldException(name, 'base64url');
+    throw JsonFieldException.at(k.path.named(name), 'base64url');
   }
-  if (bytes.isEmpty) throw JsonFieldException(name, 'a non-empty integer');
+  if (bytes.isEmpty) {
+    throw JsonFieldException.at(k.path.named(name), 'a non-empty integer');
+  }
   return bytes.fold(BigInt.zero, (n, b) => (n << 8) | BigInt.from(b));
 }

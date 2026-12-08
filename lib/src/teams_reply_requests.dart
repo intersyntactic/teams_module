@@ -10,6 +10,7 @@ import 'package:is_outcome_vocabulary/is_outcome_vocabulary.dart'
     show NothingRan, Outcome, Ran, StoppedPartway;
 import 'package:is_web_request_vocabulary/is_web_request_vocabulary.dart'
     show
+        BodyNotKept,
         BodyToKeep,
         BytesBody,
         ChangingMethod,
@@ -80,7 +81,7 @@ final class TeamsReplyRequests
         RedirectNotFollowedResponse(:final status) => _mayHavePosted(status),
         SuccessfulResponse(:final body) => switch (switch (body) {
           TextBody(:final text) => _idIn(text),
-          NoBody() || BytesBody() => null,
+          NoBody() || BytesBody() || BodyNotKept() => null,
         }) {
           final id? => Ran(id),
           null => const StoppedPartway(

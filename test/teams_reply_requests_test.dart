@@ -150,7 +150,7 @@ RedirectNotFollowedResponse redirectNotFollowed(int code) =>
     switch (ResponseStatus.parse(code)) {
       final RedirectStatus status => RedirectNotFollowedResponse(
         status,
-        const RedirectNotFollowed(WhyNotFollowed.noRedirectGranted),
+        const NoHop(WhyNoHop.noLocation),
       ),
       _ => throw ArgumentError.value(code, 'code', 'is not 3xx'),
     };
