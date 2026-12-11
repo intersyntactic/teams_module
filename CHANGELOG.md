@@ -6,6 +6,15 @@ each is also published on pub.dev, where services depend on it; earlier
 versions are tags only, pinned by git. Versions up to 0.0.20 carry a bare
 `vX.Y.Z` tag.
 
+## 0.3.2
+
+- `is_airlock_api` ^0.39.0 (was ^0.38.0), for the checked_json 0.6
+  window. No code here calls a changed name. A reply writer that throws
+  while drawing is now denied as `ReplyDoesNotFitEndpoint` instead of
+  the throw leaving `decided`. `TeamsReplyRequests.draw` still throws
+  `ArgumentError` for an endpoint with no path for activities, so such a
+  reply is now denied, not thrown.
+
 ## 0.3.1
 
 - The gate no longer leaves part of an activity out of its event. What
