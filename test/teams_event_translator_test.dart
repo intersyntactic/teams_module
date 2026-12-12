@@ -318,6 +318,40 @@ void main() {
       expect(r.node.text, 'Build 41 failed');
     });
 
+    group('says whether a person said it', () {
+      WhetherSaidByAPerson byAPerson(Map<String, Object?> from) {
+        final (_, [r]) = fold([
+          {...message(id: 'act-2'), 'from': from},
+        ]);
+        return (r as MessageSaid).byAPerson;
+      }
+
+      test('a 29: id with an Entra object id is a person', () {
+        final (_, [r]) = fold([message()]);
+        expect(
+          (r as MessageSaid).byAPerson,
+          WhetherSaidByAPerson.saidByAPerson,
+        );
+      });
+
+      test('a 28: id with no Entra object id is a bot', () {
+        expect(
+          byAPerson({'id': '28:other-bot', 'name': 'CI'}),
+          WhetherSaidByAPerson.saidByABot,
+        );
+      });
+
+      test('a 28: id with an Entra object id is neither pattern', () {
+        expect(
+          byAPerson({
+            'id': '28:other-bot',
+            'aadObjectId': '00000000-0000-0000-0000-0000000000aa',
+          }),
+          WhetherSaidByAPerson.notKnown,
+        );
+      });
+    });
+
     test('quoting themselves, the first time heard from, names them', () {
       // Bea's earlier message never reached the bot: no @-mention.
       final (_, [r]) = fold([quotingBea(fromBea('act-2'), 'act-1')]);

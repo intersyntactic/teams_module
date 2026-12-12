@@ -146,6 +146,7 @@ final class TeamsEventTranslator
           // The app asks for no permission to read every message, so Teams
           // delivers a bot only its one-to-one chats and what @mentions it.
           forTheAgent: WhetherForTheAgent.everyMessageHereIsForTheAgent,
+          byAPerson: teamsSaidByAPerson(event),
           key: key,
           node: node,
         );
@@ -261,3 +262,14 @@ final class TeamsEventTranslatorState {
     return this;
   }
 }
+
+/// Whether a person or a bot sent [event], from the two patterns seen in
+/// what the relay records: a person's channel id `29:…` with an Entra
+/// object id, and a bot's `28:<app id>` with none. Anything else, such as a
+/// sender with no id, is [WhetherSaidByAPerson.notKnown], never a guess.
+WhetherSaidByAPerson teamsSaidByAPerson(TeamsEvent event) =>
+    switch ((event.from, event.fromAadObjectId)) {
+      (final from?, _?) when !from.isBot => WhetherSaidByAPerson.saidByAPerson,
+      (final from?, null) when from.isBot => WhetherSaidByAPerson.saidByABot,
+      _ => WhetherSaidByAPerson.notKnown,
+    };

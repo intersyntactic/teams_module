@@ -6,6 +6,16 @@ each is also published on pub.dev, where services depend on it; earlier
 versions are tags only, pinned by git. Versions up to 0.0.20 carry a bare
 `vX.Y.Z` tag.
 
+## 0.4.0
+
+- Breaking: `is_docking_station_api` ^0.28.0 (was ^0.26.0). A docking
+  station on 0.28 starts a new logbook.
+- `MessageSaid.byAPerson` says who sent a message, from
+  `teamsSaidByAPerson`. A `29:` channel id with an Entra object id is
+  `saidByAPerson`; a `28:` id with none is `saidByABot`; anything else
+  is `notKnown`. The relay records no `from.role`, so this reads the
+  sender's id instead.
+
 ## 0.3.2
 
 - `is_airlock_api` ^0.39.0 (was ^0.38.0), for the checked_json 0.6
